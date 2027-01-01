@@ -7,6 +7,8 @@ const niaCuts=[...cuts,'Half-up','Twin braids'];
 const styles=['Race suit','Tank top','Street tee','Bomber','Track shorts','Bodysuit','Denim vest','Femboy','Crop top','Bikini','Bodycon dress','Bunny suit','Bralette','Wedding dress','Sailor uniform','Summer dress'];
 const niaStyles=[...styles,'Camisole','Snowman'];
 const driverOptions=(body,key)=>key==='hair'?(body?cuts:niaCuts):(body?styles:niaStyles);
+const garmentColour=(outfit,fabric)=>outfit===17&&fabric===4?'#f9f8ff':dyes[fabric];
+const niaTint=dye=>dye===dyes[0]?'#39252a':dye;
 const drivers=['Nia Vega','Roman Vale'];
 const looks=[
   {body:0,skin:1,hair:8,dye:0,lip:1,outfit:8,fabric:5,trim:4},
@@ -266,7 +268,7 @@ function niaFace(g,skin,dye,lip=1){
 }
 
 function niaHair(g,cut,dye,skin){
-  const tint=dye===dyes[0]?'#39252a':dye,root=blend(tint,'#20121a',.34);
+  const tint=niaTint(dye),root=blend(tint,'#20121a',.34);
   const waves=cut===8,half=cut===9,braids=cut===10,tied=cut===6||cut===7;
   const part=waves?-17:cut===2?-10:-3;
   const hairline=[[0,65],[.26,69],[.55,63],[.83,53],[1.06,33],[1.21,21],
@@ -807,7 +809,7 @@ function niaHand(g,s,x,z,colour,gloved){
 function driverMesh(profile=look){
   const g=new Mesh();
   const {body:m,skin,hair,dye,outfit:o,fabric,trim}=profile;
-  const skinC=tones[skin],cloth=o===17&&fabric===4?'#f9f8ff':dyes[fabric],accent=dyes[trim],ink='#181929';
+  const skinC=tones[skin],cloth=garmentColour(o,fabric),accent=dyes[trim],ink='#181929';
   const pants=o===0?cloth:'#26334c',isPants=[0,1,2,3,6,8,16].includes(o);
   const dress=[7,10,13,14,15,17].includes(o),shorts=o===4||o===12;
   const sleeves=[0,3,7,17].includes(o),tee=[2,4,14].includes(o);

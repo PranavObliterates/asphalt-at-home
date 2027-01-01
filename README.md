@@ -20,7 +20,9 @@ Endless and Cruise progress to a new environment every 2.2 km. Close passes repl
 
 Select the portrait on the home screen to choose Nia Vega or Roman Vale. Each adult driver has a different face, build and standing pose. Drag the 3D preview to turn, or use the arrows on its edges. Switch between **Full body**, **Torso** and **Face** for a closer view.
 
-**Wardrobe** offers 16 unlocked outfits with fabric and accent colours. **Appearance** offers nine haircuts, twelve hair colours and six skin tones. Each driver has separate settings and remembers a fabric and trim combination for every outfit in this browser. A previous single-driver save transfers to the corresponding driver. Changes apply to the selection screen, garage portrait and drive results. The driving cameras remain focused on the car and the road.
+In **Wardrobe**, select Nia's current outfit to open the illustrated gallery. Her 18 outfits include the satin **Camisole** and **Snowman**, a long-sleeved white mini dress. In **Appearance**, open the hairstyle gallery for 11 styles including **Half-up** and **Twin braids**. Choose one of six lip colours to see a close-up. Use the side arrows to cycle through styles, or navigate the gallery with the arrow keys, Enter and Esc.
+
+Roman keeps his original 16 outfits and nine hairstyles. Both drivers have twelve hair colours and six skin tones. Each driver remembers a fabric and trim combination for every outfit in this browser. A previous single-driver save transfers to the corresponding driver. Changes apply to the selection screen, garage portrait and drive results. The driving cameras remain focused on the car and the road.
 
 The characters use stylized procedural meshes. Hair and loose skirts sway in the shader, with small idle movements for breathing, blinking and turning the head.
 

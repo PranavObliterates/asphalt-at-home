@@ -152,6 +152,27 @@ dialog.casting{width:min(94vw,960px);max-height:96dvh;padding:0;overflow:hidden;
 .stepper{gap:6px}
 .stepper select{flex:1;padding:.54em;height:44px;background:#1b2940;text-align:center;border:0}
 .stepper button{width:44px;height:44px;border-radius:6px;background:#1b2940}
+.illustrated .stepper{align-items:stretch}
+.illustrated .stepper button{height:clamp(48px,7.6vh,62px);border:1px solid #384c63}
+.stepper .browse{flex:1;min-width:0;justify-content:flex-start;gap:10px;padding:3px 15px 3px 8px;background:linear-gradient(110deg,#243853,#16253b)}
+.browse svg,.lookbook svg{flex:none;filter:drop-shadow(0 2px 2px #02040d70)}
+.browse svg{width:44px;height:44px}
+.browse span{text-align:left;line-height:1.2}
+.browse small{font-size:10px;letter-spacing:.12em;font-weight:800;text-transform:uppercase;color:#b7c7db}
+.browse b{font-size:.95em;text-transform:none}
+.browse i{flex:none;margin-left:auto;width:6px;height:6px;border-radius:1px;background:currentColor;box-shadow:9px 0,0 9px,9px 9px;transform:translate(-9px,-5px)}
+.illustrated .browse[aria-expanded=true]{border-color:var(--lime);color:var(--lime)}
+.browse[aria-expanded=true] i{width:12px;height:12px;box-shadow:none;background:none;border:solid currentColor;border-width:2px 2px 0 0;transform:translate(-1px,3px) rotate(-45deg)}
+.browsing>.color-set,.browsing>#makeup{display:none}
+.lookbook{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:4px;margin:6px -4px 0;max-height:clamp(136px,43dvh,360px);overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#617490 transparent;touch-action:pan-y}
+.lookbook button{min-width:0;min-height:50px;position:relative;justify-content:flex-start;gap:6px;padding:5px;background:#182638;border:1px solid #344359;border-radius:7px;color:#e1eaf7;font-size:clamp(11px,1.5vh,14px);line-height:1.14;text-transform:none;text-align:left;touch-action:pan-y;scroll-margin:4px}
+.lookbook svg{width:clamp(26px,3.7vw,40px);height:38px}
+.lookbook button[aria-pressed=true]{color:var(--lime);background:#263536;border-color:var(--lime)}
+.lookbook button[aria-pressed=true]::after{content:"";position:absolute;top:4px;right:5px;width:4px;height:7px;border:solid var(--lime);border-width:0 2px 2px 0;transform:rotate(45deg)}
+.lookbook button:focus-visible{outline-offset:1px}
+@media(hover:hover){
+  .illustrated .stepper button:hover,.lookbook button:hover{color:var(--lime);border-color:var(--lime)}
+}
 .color-set{margin-top:clamp(10px,2.1vh,24px)}
 .color-set>div:first-child{display:flex;justify-content:space-between;align-items:center;font-size:.86em;letter-spacing:.05em;text-transform:uppercase}
 .color-set output{color:#becbdd;font-size:.9em;text-transform:none}
@@ -159,6 +180,9 @@ dialog.casting{width:min(94vw,960px);max-height:96dvh;padding:0;overflow:hidden;
 .palette button{height:clamp(34px,4.7vh,47px);padding:4px;border-radius:9px;border:2px solid transparent}
 .palette button::before{content:"";background:var(--color);width:100%;height:100%;border:1px solid #ffffff30;border-radius:5px}
 .palette button[aria-pressed=true]{border-color:white}
+#makeup .palette{grid-template-columns:repeat(6,1fr)}
+#makeup .palette button,#makeup .palette button::before{border-radius:22px}
+#makeup .palette button::before{background:linear-gradient(160deg,#fff4,transparent 43%,#13001920),var(--color)}
 #content #ready{margin-top:auto;font-style:italic}
 @media(max-height:660px) and (min-width:641px){
   .custom{padding:14px 14px 14px;gap:8px}
@@ -193,4 +217,28 @@ dialog.casting{width:min(94vw,960px);max-height:96dvh;padding:0;overflow:hidden;
   .casting header{padding:7px}
   .casting h1{font-size:10px}
   #shots button{font-size:10px}
+}
+@media(max-height:660px) and (orientation:landscape){
+  .illustrated .stepper button{height:42px}
+  .lookbook{max-height:clamp(112px,calc(93dvh - 245px),300px)}
+  .lookbook button{min-height:42px}
+  .lookbook svg,.browse svg{width:30px;height:30px}
+}
+@media(max-width:850px){
+  .lookbook button{gap:3px;font-size:11px}
+  .lookbook svg{width:26px}
+  .stepper .browse{padding-inline:5px 10px;gap:6px}
+}
+@media(max-width:640px) and (orientation:portrait){
+  .illustrated .stepper button{height:48px}
+  .browse svg{width:36px;height:36px}
+  .lookbook{max-height:clamp(130px,calc(49dvh - 232px),360px)}
+  .lookbook button{min-height:47px}
+}
+@media(max-width:740px) and (orientation:landscape),(max-width:360px){
+  .lookbook button{flex-direction:column;justify-content:center;text-align:center;font-size:10px}
+  .lookbook svg{height:24px}
+  .browse svg{width:26px}
+  .browse b{font-size:12px}
+  .browse small{font-size:9px}
 }
