@@ -91,7 +91,7 @@ test('3D bodywork, wheel meshes and driver presets have finite vertices',()=>{
   };
   check(run('buildWheel()'));
   for(let i=0;i<24;i++)check(run('buildBody(cars['+i+'])'));
-  for(let i=0;i<32;i++)check(run('look.body='+i+'%2; look.outfit='+Math.floor(i/2)+';driverMesh()'));
+  for(let i=0;i<32;i++)check(run('driverMesh({...looks['+i+'%2],outfit:'+Math.floor(i/2)+'})'));
 });
 
 test('all routes produce bounded 3D segments and mobile camera frames',()=>{
@@ -118,4 +118,48 @@ test('all routes produce bounded 3D segments and mobile camera frames',()=>{
     }
   }
   assert.equal(frames,12);
+});
+
+test('driver saves migrate and restore independent wardrobe and hair choices',()=>{
+  const check=vm.createContext();
+  vm.runInContext(read('src/engine.js')+'\n'+read('src/driver.js'),check);
+  const inspect=code=>vm.runInContext(code,check);
+  inspect('restoreDrivers({look:{body:1,hair:6,dye:3,skin:4,outfit:7,fabric:0,trim:6}})');
+  assert.ok(inspect('look===looks[1]&&look.hair===6&&look.outfit===7&&looks[0].hair!==6'));
+  inspect('restoreDrivers({look:{body:0,hair:4,outfit:9,dye:999},looks:[{}, {body:0, hair:1,outfit:11,skin:-1}]})');
+  assert.ok(inspect('look===looks[0]&&look.outfit===9&&look.dye===0&&looks[1].body===1&&looks[1].skin===4'));
+  assert.ok(inspect('looks[1].hair===1&&looks[1].outfit===11'));
+});
+
+test('the two figures retain distinct chest, waist and leg profiles in matching outfits',()=>{
+  const [nia,roman]=run('looks.map(p=>driverMesh({...p,hair:0,outfit:0}).array)');
+  function extent(verts,y,scale){
+    let depth=0,min=Infinity,max=-Infinity;
+    // Exclude arms and account for the sideways shift in the standing pose.
+    const limit=y===1.09?.18:.25;
+    for(let i=0;i<verts.length;i+=10){
+      if(Math.abs(verts[i+1]/scale-y)>.014||Math.abs(verts[i])>limit)continue;
+      depth=Math.max(depth,-verts[i+2]);min=Math.min(min,verts[i]);max=Math.max(max,verts[i]);
+    }
+    assert.ok(max>min);
+    return {depth,width:max-min};
+  }
+  assert.ok(extent(nia,1.26,1).depth>extent(roman,1.26,1.047).depth+.015);
+  assert.ok(extent(nia,1.09,1).width<extent(roman,1.09,1.047).width);
+  assert.ok(extent(roman,.4,1.047).width>extent(nia,.4,1).width);
+});
+
+test('studio renders current body and all three views at mobile aspect ratios',()=>{
+  let begins=0,draws=0;
+  context.preview={canvas:{},release:noop,draw(){draws++},begin(eye,target,fov,state,sun,hero,offset,pose){
+    assert.ok([...eye,...target,fov,...pose].every(Number.isFinite));
+    assert.ok(eye[2]<0&&pose[2]===1);begins++;
+  }};
+  for(const [width,height] of [[390,381],[338,266],[465,680]]){
+    context.surface={clientWidth:width,clientHeight:height,getContext:()=>({drawImage:noop})};
+    run('for(let shot=0;shot<3;shot++) paintAvatar(surface,true,1,{shot,angle:Math.PI/3},look,skyMesh)');
+    assert.ok(context.surface.width*context.surface.height<682000);
+    assert.ok(Math.abs(context.surface.width/context.surface.height-width/height)<.005);
+  }
+  assert.equal(begins,9);assert.equal(draws,18);
 });

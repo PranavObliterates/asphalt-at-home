@@ -8,7 +8,7 @@ const storageKey='sunset-rush-v1';
 function save(){
   try{
     const {music,sfx,muted,track}=radio;
-    localStorage.setItem(storageKey,JSON.stringify({chosen,course,mode,best,fastest,look,music,sfx,muted,track,view,autoGas}));
+    localStorage.setItem(storageKey,JSON.stringify({chosen,course,mode,best,fastest,look,looks,music,sfx,muted,track,view,autoGas}));
   }catch{} // A drive still works with browser storage disabled.
 }
 try{
@@ -16,7 +16,7 @@ try{
   const valid=(x,length)=>Number.isInteger(x)&&x>=0&&x<length?x:0;
   chosen=valid(data.chosen,cars.length);course=valid(data.course,routes.length);mode=valid(data.mode,3);
   best=Math.max(0,+data.best||0);fastest=Math.max(0,+data.fastest||0);
-  if(data.look)for(const [i,key] of Object.keys(look).entries())look[key]=valid(data.look[key],[2,tones.length,cuts.length,dyes.length,styles.length,dyes.length,dyes.length][i]);
+  restoreDrivers(data);
   for(const key of ['music','sfx','track'])if(Number.isInteger(data[key]))radio[key]=valid(data[key],key==='track'?2:101);
   radio.muted=!!data.muted;view=valid(data.view,3);
   if(typeof data.autoGas==='boolean')autoGas=data.autoGas;
@@ -49,6 +49,7 @@ function clearKeys(){
 function openPanel(name,title,html,wide=false){
   clearKeys();panel=name;radio.stop();
   dialog.classList.toggle('wide',wide);
+  dialog.classList.toggle('casting',name==='studio');
   $('#heading').textContent=title;content.innerHTML=html;
   if(!dialog.open)dialog.showModal();
   dialog.scrollTop=0;$('#back').focus({preventScroll:true});
@@ -94,24 +95,81 @@ function modes(){
   $('#apply').onclick=closePanel;
 }
 function studio(){
-  const colors=['Onyx','Cocoa','Copper','Gold','Ivory','Cherry','Rose','Violet','Cobalt','Aqua','Jade','Silver'];
-  const fields=[
-    ['body','Driver',['Female','Male']],['outfit','Outfit',styles],['fabric','Fabric',colors],['trim','Accent',colors],
-    ['hair','Hair',cuts],['dye','Hair dye',colors],['skin','Skin',['Porcelain','Peach','Amber','Bronze','Umber','Espresso']]
-  ];
-  openPanel('studio','Driver studio','<div class="studio"><canvas width="356" height="548"></canvas><fieldset>'+
-    fields.map(([k,label,list])=>'<label>'+label+'<select data-look="'+k+'">'+options(list,look[k])+'</select></label>').join('')+
-    '</fieldset></div>'+btn('ready','Ready',true),true);
-  all('[data-look]').forEach(el=>el.onchange=()=>{
-    const k=el.dataset.look;
-    look[k]=Number(el.value);
-    if(k==='outfit'){
-      [look.fabric,look.trim]=({7:[0,6],11:[0,5],13:[4,3],14:[8,4]})[look.outfit]||[look.fabric,look.trim];
-      studio();
-    }
+  const names=['Onyx','Cocoa','Copper','Gold','Ivory','Cherry','Rose','Violet','Cobalt','Aqua','Jade','Silver'];
+  const tonesList=['Porcelain','Peach','Amber','Bronze','Umber','Espresso'];
+  const tabs=(id,labels)=>'<div class="switch" id="'+id+'">'+labels.map((v,i)=>
+    '<button aria-pressed="'+(i===0)+'">'+v+'</button>').join('')+'</div>';
+  const leads=drivers.map((name,i)=>'<button class="lead" aria-pressed="'+(look.body===i)+'">'+
+    '<canvas width="104" height="104"></canvas><span>'+name+'<small>'+(i?'Male':'Female')+'</small></span></button>').join('');
+  const swatches=(key,label,colors=dyes,labels=names)=>'<div class="color-set"><div>'+label+
+    '<output id="'+key+'-name"></output></div><div class="palette">'+colors.map((c,i)=>
+      '<button style="--color:'+c+'" data-field="'+key+'" data-value="'+i+'" title="'+labels[i]+
+      '" aria-label="'+label+' / '+labels[i]+'"></button>').join('')+'</div></div>';
+  const picker=(k,list)=>'<div class="stepper"><button aria-label="Previous '+k+'">'+icon('left')+'</button>'+
+    '<select id="'+k+'" aria-label="'+(k==='hair'?'Hairstyle':'Outfit')+'">'+options(list,look[k])+'</select>'+
+    '<button aria-label="Next '+k+'">'+icon('right')+'</button></div>';
+  fitting.shot=0;fitting.angle=-.31;
+  openPanel('studio','Choose your driver',
+    '<div class="studio"><div class="stage"><canvas id="avatar" width="480" height="680" aria-label="3D driver. Drag to rotate."></canvas>'+
+    '<div class="orbit"><button aria-label="Rotate left">'+icon('left')+'</button><button aria-label="Rotate right">'+icon('right')+'</button></div>'+
+    tabs('shots',['Full body','Torso','Face'])+'</div>'+
+    '<div class="custom"><div class="leads">'+leads+'</div>'+
+    tabs('edits',['Wardrobe','Appearance'])+
+    '<div id="wardrobe">'+picker('outfit',styles)+swatches('fabric','Fabric')+swatches('trim','Accent')+'</div>'+
+    '<div id="features" hidden>'+picker('hair',cuts)+swatches('dye','Hair colour')+swatches('skin','Skin tone',tones,tonesList)+'</div>'+
+    btn('ready','Select driver',true)+'</div></div>',true);
+  const canvas=$('#avatar');
+  const mark=(selector,i)=>all(selector).forEach((el,j)=>el.setAttribute('aria-pressed',String(i===j)));
+  function refresh(){
+    mark('.lead',look.body);
+    $('#ready').textContent='Select '+drivers[look.body].split(' ')[0];
+    $('#outfit').value=look.outfit;$('#hair').value=look.hair;
+    all('[data-field]').forEach(el=>{
+      const key=el.dataset.field;
+      el.setAttribute('aria-pressed',String(look[key]===Number(el.dataset.value)));
+      if(look[key]===Number(el.dataset.value))$('#'+key+'-name').textContent=el.title;
+    });
     save();
+  }
+  all('.lead').forEach((el,i)=>{
+    el.onclick=()=>{look=looks[i];refresh()};
   });
+  all('#shots button').forEach((el,i)=>el.onclick=()=>{fitting.shot=i;mark('#shots button',i)});
+  all('#edits button').forEach((el,i)=>el.onclick=()=>{
+    $('#wardrobe').hidden=!!i;$('#features').hidden=!i;mark('#edits button',i);
+  });
+  for(const key of ['hair','outfit']){
+    const select=$('#'+key);
+    select.onchange=()=>{
+      look[key]=Number(select.value);
+      if(key==='outfit'){
+        const colors=({7:[0,6],11:[0,5],13:[4,3],14:[8,4]})[look.outfit];
+        if(colors)[look.fabric,look.trim]=colors;
+      }
+      refresh();
+    };
+    const step=n=>{select.selectedIndex=(look[key]+n+select.length)%select.length;select.onchange()};
+    select.previousElementSibling.onclick=()=>step(-1);
+    select.nextElementSibling.onclick=()=>step(1);
+  }
+  all('[data-field]').forEach(el=>el.onclick=()=>{
+    look[el.dataset.field]=Number(el.dataset.value);refresh();
+  });
+  let pointer;
+  canvas.onpointerdown=e=>{
+    if(pointer)return;
+    canvas.setPointerCapture(e.pointerId);pointer={id:e.pointerId,x:e.clientX};
+  };
+  canvas.onpointermove=e=>{
+    if(e.pointerId!==pointer?.id)return;
+    fitting.angle-=(e.clientX-pointer.x)*2*PI/canvas.clientWidth;
+    pointer.x=e.clientX;
+  };
+  canvas.onlostpointercapture=()=>{pointer=null};
+  all('.orbit button').forEach((el,i)=>el.onclick=()=>{fitting.angle+=(i?-.5:.5)});
   $('#ready').onclick=closePanel;
+  refresh();
+  all('.lead canvas').forEach((el,i)=>driverPortrait(el,i));
 }
 function help(){
   openPanel('help','Controls',
@@ -147,7 +205,7 @@ function results(sprint){
   if(sprint&&(!fastest||r.time<fastest))fastest=r.time;
   save();
   openPanel('finish',sprint?(r.rank===1?'Winner!':'Place '+r.rank+' / 6'):'Drive complete',
-    '<canvas class="podium" width="356" height="548"></canvas><div>'+cars[chosen].name+'</div>'+
+    '<canvas class="podium" width="356" height="548"></canvas><div>'+drivers[look.body]+' · '+cars[chosen].name+'</div>'+
     '<div class="stat">Distance<span>'+km(r.z)+'</span></div>'+
     '<div class="stat">Top speed<span>'+round(r.peak*3.6)+' km/h</span></div>'+
     (sprint?'<div class="stat">Time<span>'+elapsed(r.time)+'</span></div>':r.mode===0?'<div class="stat">Overtakes<span>'+r.passed+'</span></div>':'')+
@@ -193,7 +251,10 @@ function frame(now){
     if(panel==='garage')profile($('.showcase canvas'),cars[chosen],now/1000);
     else if(panel==='studio'||panel==='finish'||!run&&!panel){
       animateDriver(now/1000,.045,run);
-      if(panel)paintAvatar($('#content canvas'),true,now/1000);
+      if(panel==='studio'){
+        paintAvatar($('#avatar'),true,now/1000,fitting);
+        driverPortrait(all('.lead canvas')[look.body],look.body);
+      }else if(panel)paintAvatar($('#content canvas'),true,now/1000);
       else paintAvatar($('#driver canvas'),false,now/1000);
     }
   }

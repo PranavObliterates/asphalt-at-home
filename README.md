@@ -16,6 +16,14 @@ Drag across the scene to orbit the car. Use **Garage** to compare models, **the 
 
 Endless and Cruise progress to a new environment every 2.2 km. Close passes replenish nitro. Use Pause → End drive for a summary.
 
+## Drivers
+
+Select the portrait on the home screen to choose Nia Vega or Roman Vale. Each adult driver has a different face, build and standing pose. Drag the 3D preview to turn, or use the arrows on its edges. Switch between **Full body**, **Torso** and **Face** for a closer view.
+
+**Wardrobe** offers 16 unlocked outfits with fabric and accent colours. **Appearance** offers nine haircuts, twelve hair colours and six skin tones. Each driver's settings are saved separately in this browser. A previous single-driver save transfers to the corresponding driver. Changes apply to the selection screen, garage portrait and drive results. The driving cameras remain focused on the car and the road.
+
+The characters use stylized procedural meshes. Hair and loose skirts sway in the shader, with small idle movements for breathing, blinking and turning the head.
+
 ## Mobile
 
 Open the game in your mobile browser. Portrait and landscape layouts support simultaneous touch inputs. Automatic acceleration starts enabled on touch devices. The **Auto** button switches to manual throttle. The camera button cycles through chase, far chase and hood views. Rendering resolution is capped and decreases under sustained load. Fullscreen availability and media volume control depend on the browser.
