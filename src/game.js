@@ -8,7 +8,7 @@ const storageKey='sunset-rush-v1';
 function save(){
   try{
     const {music,sfx,muted,track}=radio;
-    localStorage.setItem(storageKey,JSON.stringify({chosen,course,mode,best,fastest,look,music,sfx,muted,track}));
+    localStorage.setItem(storageKey,JSON.stringify({chosen,course,mode,best,fastest,look,music,sfx,muted,track,view,autoGas}));
   }catch{} // A drive still works with browser storage disabled.
 }
 try{
@@ -18,14 +18,19 @@ try{
   best=Math.max(0,+data.best||0);fastest=Math.max(0,+data.fastest||0);
   if(data.look)for(const [i,key] of Object.keys(look).entries())look[key]=valid(data.look[key],[2,tones.length,cuts.length,dyes.length,styles.length,dyes.length,dyes.length][i]);
   for(const key of ['music','sfx','track'])if(Number.isInteger(data[key]))radio[key]=valid(data[key],key==='track'?2:101);
-  radio.muted=!!data.muted;
+  radio.muted=!!data.muted;view=valid(data.view,3);
+  if(typeof data.autoGas==='boolean')autoGas=data.autoGas;
 }catch{}
 function resize(){
-  W=2*round(H*innerWidth/Math.max(1,innerHeight)/2);
-  world.width=W;world.height=H;ctx.imageSmoothingEnabled=false;
-  skyInit();lastPaint=-1;
+  const budget=(touchDevice?840000:2050000)*quality;
+  const ratio=Math.min(window.devicePixelRatio||1,Math.sqrt(budget/Math.max(1,innerWidth*innerHeight)));
+  world.width=Math.max(1,round(innerWidth*ratio));world.height=Math.max(1,round(innerHeight*ratio));
+  lastPaint=-1;
 }
 function menu(){
+  $('#position').textContent='Garage   /   '+String(chosen+1).padStart(2,'0')+'   —   24';
+  $('#spec').textContent=cars[chosen].max+' km/h   •   '+routes[course][0];
+  $('#camera').hidden=!run;syncControls();
   $('#model').textContent=cars[chosen].name;
   $('#modes span').textContent=modeNames[mode];
   $('#modes').title='Mode and location / '+routes[course][0];
@@ -66,13 +71,13 @@ function garage(){
   const car=cars[chosen];
   const meter=(name,n)=>'<div class="stat">'+name+'<div class="track"><div style="width:'+round(n)+'%"></div></div></div>';
   openPanel('garage','Garage / '+(page+1)+' of 3',
-    '<div class="showcase"><canvas width="340" height="96"></canvas><small>Steel rims</small></div>'+
-    '<div class="grid">'+cars.slice(page*8,page*8+8).map((c,i)=>'<button data-id="'+(page*8+i)+'" class="tile '+(chosen===page*8+i?'selected':'')+'"><canvas width="180" height="80"></canvas>'+c.name+'</button>').join('')+'</div>'+
+    '<div class="showcase"><canvas width="600" height="212"></canvas><small>Steel rims</small></div>'+
+    '<div class="grid">'+cars.slice(page*8,page*8+8).map((c,i)=>'<button data-id="'+(page*8+i)+'" class="tile '+(chosen===page*8+i?'selected':'')+'"><i style="background:'+c.p[2]+'"></i>'+c.name+'</button>').join('')+'</div>'+
     '<div class="stat"><button id="older" aria-label="Previous page">'+icon('left')+'</button>'+car.name+' / '+car.max+' km/h<button id="newer" aria-label="Next page">'+icon('right')+'</button></div>'+
     meter('Acceleration',car.acc*6.2)+meter('Handling',car.grip*10)+btn('use','Use car',true),true);
   all('.tile').forEach(el=>{
     const id=Number(el.dataset.id);
-    el.querySelector('canvas').getContext('2d').drawImage(cars[id].sprite,0,0);
+
     el.onclick=()=>{chosen=id;menu();garage()};
   });
   $('#older').onclick=()=>{page=(page+2)%3;cycle(-8);garage()};
@@ -94,7 +99,7 @@ function studio(){
     ['body','Driver',['Female','Male']],['outfit','Outfit',styles],['fabric','Fabric',colors],['trim','Accent',colors],
     ['hair','Hair',cuts],['dye','Hair dye',colors],['skin','Skin',['Porcelain','Peach','Amber','Bronze','Umber','Espresso']]
   ];
-  openPanel('studio','Driver studio','<div class="studio"><canvas width="104" height="164"></canvas><fieldset>'+
+  openPanel('studio','Driver studio','<div class="studio"><canvas width="356" height="548"></canvas><fieldset>'+
     fields.map(([k,label,list])=>'<label>'+label+'<select data-look="'+k+'">'+options(list,look[k])+'</select></label>').join('')+
     '</fieldset></div>'+btn('ready','Ready',true),true);
   all('[data-look]').forEach(el=>el.onchange=()=>{
@@ -110,8 +115,8 @@ function studio(){
 }
 function help(){
   openPanel('help','Controls',
-    [['Accelerate','W / Up'],['Brake','S / Down'],['Steer','A D / Left Right'],['Nitro','Shift / Space'],['Pause','P / Esc'],['Mute','M']].map(([a,b])=>'<div class="stat">'+a+'<span>'+b+'</span></div>').join('')+
-    '<small>Touch the pedals to drive. Hold the lightning bolt for nitro. Close passes refill it faster.</small><small>Use the flag to change mode and location. Select your portrait to change driver.</small>'+btn('ok','Got it',true));
+    [['Accelerate','W / Up'],['Brake','S / Down'],['Steer','A D / Left Right'],['Nitro','Shift / Space'],['Camera','C'],['Auto acceleration','F'],['Pause','P / Esc'],['Mute','M']].map(([a,b])=>'<div class="stat">'+a+'<span>'+b+'</span></div>').join('')+
+    '<small>Auto accelerates for you on touchscreens. Turn it off to drive with the pedals. Hold the bolt for nitro. Close passes refill it faster.</small><small>Use the flag to change mode and location. Select your portrait to change driver.</small>'+btn('ok','Got it',true));
   $('#ok').onclick=closePanel;
 }
 function audioSettings(){
@@ -129,7 +134,7 @@ function start(){
   run=newRun(mode,course,chosen);radio.squeal=-1;radio.play();radio.motor.playbackRate=.45;menu();
   $('#progress').hidden=mode!==1;
   $('#progress').innerHTML='<i></i>'.repeat(6);
-  $('#tip').textContent='W / Up  Gas   -   A D  Steer   -   Shift  Nitro';
+  $('#tip').textContent='W  Accelerate     /     A D  Steer     /     Shift  Nitro     /     C  Camera';
   accum=0;save();
 }
 function pauseGame(){
@@ -142,7 +147,7 @@ function results(sprint){
   if(sprint&&(!fastest||r.time<fastest))fastest=r.time;
   save();
   openPanel('finish',sprint?(r.rank===1?'Winner!':'Place '+r.rank+' / 6'):'Drive complete',
-    '<canvas class="podium" width="104" height="164"></canvas><div>'+cars[chosen].name+'</div>'+
+    '<canvas class="podium" width="356" height="548"></canvas><div>'+cars[chosen].name+'</div>'+
     '<div class="stat">Distance<span>'+km(r.z)+'</span></div>'+
     '<div class="stat">Top speed<span>'+round(r.peak*3.6)+' km/h</span></div>'+
     (sprint?'<div class="stat">Time<span>'+elapsed(r.time)+'</span></div>':r.mode===0?'<div class="stat">Overtakes<span>'+r.passed+'</span></div>':'')+
@@ -151,7 +156,7 @@ function results(sprint){
 }
 function inputs(){
   const down=(...codes)=>codes.some(k=>keys.has(k)||[...touches.values()].includes(k));
-  return {gas:down('KeyW','ArrowUp'),brake:down('KeyS','ArrowDown'),left:down('KeyA','ArrowLeft'),
+  return {gas:autoGas||down('KeyW','ArrowUp'),brake:down('KeyS','ArrowDown'),left:down('KeyA','ArrowLeft'),
     right:down('KeyD','ArrowRight'),nitro:down('Space','ShiftLeft','ShiftRight')};
 }
 function hud(r){
@@ -164,10 +169,14 @@ function hud(r){
   $('#tip').hidden=r.time>5;
   if(mode===1)all('#progress i').forEach((el,i)=>el.style.left=(clamp((r.traffic[i]||r).z/finish)*100)+'%');
 }
+let slow=0,lastPortrait=-1;
 function frame(now){
   const dt=clamp((now-last)/1000,0,.1);last=now;
   if(!panel)clock+=dt;
   if(run&&!panel){
+    // Back off resolution when a phone repeatedly misses its frame budget.
+    slow=dt>.038?slow+1:Math.max(0,slow-1);
+    if(slow>34&&quality>.52){quality*=.74;resize();slow=0}
     const k=inputs();accum+=dt;
     while(accum>=1/120&&!run.done){
       tick(run,k,1/120,s=>radio.effect(s));accum-=1/120;
@@ -179,13 +188,19 @@ function frame(now){
   if(lastPaint<0||!panel&&(run||now-lastPaint>65)){
     lastPaint=now;road(run,clock);
   }
-  animateDriver(now/1000,dt,run);
-  if(!run)paintAvatar($('#driver canvas'));
-  else paintAvatar($('#portrait'));
-  if(panel==='garage')profile($('.showcase canvas'),cars[chosen],now/1000);
-  if(panel==='studio'||panel==='finish')paintAvatar($('#content canvas'),true);
+  if(now-lastPortrait>42){
+    lastPortrait=now;
+    if(panel==='garage')profile($('.showcase canvas'),cars[chosen],now/1000);
+    else if(panel==='studio'||panel==='finish'||!run&&!panel){
+      animateDriver(now/1000,.045,run);
+      if(panel)paintAvatar($('#content canvas'),true,now/1000);
+      else paintAvatar($('#driver canvas'),false,now/1000);
+    }
+  }
   requestAnimationFrame(frame);
 }
+$('#camera').onclick=()=>{view=(view+1)%3;syncControls();save()};
+$('#auto').onclick=toggleAuto;
 $('#back').onclick=closePanel;
 dialog.oncancel=e=>{e.preventDefault();closePanel()};
 $('#prev').onclick=()=>cycle(-1);$('#next').onclick=()=>cycle(1);
@@ -198,7 +213,8 @@ $('#full').onclick=async()=>{
   try{if(document.fullscreenElement)await document.exitFullscreen();else await $('#app').requestFullscreen()}catch{}
 };
 document.addEventListener('keydown',e=>{
-  if(e.ctrlKey||e.metaKey||e.altKey||panel)return;
+  if(e.ctrlKey||e.metaKey||e.altKey)return;
+  if(panel){if(panel==='pause'&&e.code==='KeyP'&&!e.repeat)closePanel();return}
   const k=e.code;
   if(k==='KeyM'&&!e.repeat){radio.muted=!radio.muted;radio.levels();menu();save();return}
   if(!run){
@@ -206,6 +222,8 @@ document.addEventListener('keydown',e=>{
     if(k==='Enter'&&document.activeElement===document.body&&!e.repeat)start();
     return;
   }
+  if(k==='KeyC'&&!e.repeat)$('#camera').click();
+  if(k==='KeyF'&&!e.repeat)toggleAuto();
   if(k==='Escape'||k==='KeyP'){if(!e.repeat)pauseGame();return}
   if(['Space','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(k))e.preventDefault();
   keys.add(k);

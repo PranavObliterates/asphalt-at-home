@@ -7,23 +7,20 @@ const root=path.join(__dirname,'..');
 const read=file=>fs.readFileSync(path.join(root,file),'utf8');
 const scripts=[...read('index.html').matchAll(/<script src="([^"]+)"/g)].map(m=>m[1]);
 const noop=()=>{};
-const canvas={getContext:()=>({canvas,save:noop,restore:noop,translate:noop,scale:noop,
-  rotate:noop,fillRect:noop,createRadialGradient:()=>({addColorStop:noop})})};
-const document={querySelector:()=>canvas,querySelectorAll:()=>[],createElement:()=>canvas};
-const context=vm.createContext({document});
+const context=vm.createContext();
 const run=s=>vm.runInContext(s,context);
 const source=scripts.map(read).join('\n');
 new vm.Script(source);
-scripts.slice(0,-1).forEach(s=>run(read(s)));
+scripts.slice(0,-2).forEach(s=>run(read(s)));
 const {cars,routes,newRun,tick}=run('({cars,routes,newRun,tick})');
 function drive(r,seconds,control={gas:true},effect=noop){
   for(let i=0;i<120*seconds&&!r.done;i++)tick(r,control,1/120,effect);
 }
 
-test('launch paths, font and three audio assets',()=>{
-  assert.equal(scripts.length,7);
-  assert.ok(read('src/style.css').includes('../assets/fonts/rush.woff'));
-  assert.ok(fs.statSync(path.join(root,'assets/fonts/rush.woff')).size>1000);
+test('launch paths, shaders and three audio assets',()=>{
+  assert.equal(scripts.length,8);
+  assert.ok(read('src/engine.js').includes("getContext('webgl2'"));
+  assert.ok(read('src/style.css').includes('.touch #touch'));
   for(const name of ['skyline','neon','motor'])
     assert.ok(fs.statSync(path.join(root,'assets/audio',name+'.mp3')).size>25000);
 });
@@ -84,4 +81,41 @@ test('impacts cost speed, close passes award fuel',()=>{
     else assert.ok(r.near===1&&r.fuel>58);
   }
   assert.deepEqual(events,['hit','pass']);
+});
+
+test('3D bodywork, wheel meshes and driver presets have finite vertices',()=>{
+  const check=mesh=>{
+    assert.ok(mesh.array.length>3000);
+    assert.equal(mesh.array.length%30,0);
+    assert.ok(mesh.array.every(Number.isFinite));
+  };
+  check(run('buildWheel()'));
+  for(let i=0;i<24;i++)check(run('buildBody(cars['+i+'])'));
+  for(let i=0;i<32;i++)check(run('look.body='+i+'%2; look.outfit='+Math.floor(i/2)+';driverMesh()'));
+});
+
+test('all routes produce bounded 3D segments and mobile camera frames',()=>{
+  const geometry=run('({buildSegment,road,terrain})');
+  for(let i=0;i<12;i++){
+    const g=geometry.buildSegment(i,i);
+    assert.ok(g.array.every(Number.isFinite));
+    assert.ok(g.array.byteLength<4500000);
+  }
+  run('let chosen=0,course=0;');
+  let frames=0;
+  const renderer={canvas:{},release:noop,draw:noop,begin(eye,target,fov){
+    assert.ok([...eye,...target,fov].every(Number.isFinite));
+    assert.ok(fov>10&&fov<150);frames++;
+  }};
+  for(const [width,height] of [[360,800],[844,390],[1920,1080]]){
+    renderer.canvas={width,height};
+    geometry.road(null,1,renderer);
+    for(let i=0;i<3;i++){
+      run('view='+i);
+      const r=newRun(1,0,0);r.z=4888+i*95;r.speed=96;
+      geometry.road(r,2,renderer);
+      assert.ok(geometry.terrain.size<=7);
+    }
+  }
+  assert.equal(frames,12);
 });

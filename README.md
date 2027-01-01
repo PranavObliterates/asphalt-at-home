@@ -1,39 +1,44 @@
-# Sunset Rush
+# Sunset Rush 3D
 
-An offline pixel-art racing game for desktop and mobile browsers. All 24 cars, 12 environments and both adult driver avatars are available immediately.
+A WebGL 2 highway racing game for modern mobile and desktop browsers. Choose from 24 unlocked fictional cars, three camera views and 12 starting environments. The models use procedural geometry, reflective paint, rotating steel wheels and different combinations of bodywork and handling.
 
 ## Play
 
-Download the repository ZIP, extract it and open **index.html** in a modern browser. Keep the folders together. No accounts, package installation, external fonts or network requests are needed. For a local server, run `python3 -m http.server 8000` from this directory and visit http://localhost:8000.
+Download the ZIP, extract it and open **index.html** with the assets and src folders beside it. Alternatively run `python3 -m http.server 8000` in this directory and open http://localhost:8000. No external downloads or build tools are needed to play. Use a hardware-accelerated browser with WebGL 2 support.
 
-- **Drive** starts the selected mode. Hold W or Up to accelerate.
-- The **flag** opens mode and location selection. Endless and Cruise change scenery every 2.2 km. Sprint stays in the chosen location.
-- The **garage** shows eight cars per page. Use the arrows to switch pages. All cars have steel rims. Cars share an arcade chassis with different body details, top speeds, acceleration and handling.
-- The **portrait** opens the driver studio. Change clothing, colors, hairstyle, and skin tone. Hair and clothing motion is stylized. The driver appears in the studio, desktop HUD and results.
-- The **speaker** controls the radio, music volume, engine and effects. Music begins when you start driving.
+Drag across the scene to orbit the car. Use **Garage** to compare models, **the flag** to change mode or starting location and **the portrait** to customize an adult driver. The speaker opens the music and effects mixer. The game stores records and preferences locally when your browser allows it.
 
 | Mode | Objective |
 | --- | --- |
-| Endless | Pass traffic, build your distance record and earn nitro for close passes. |
-| Sprint | Beat five computer drivers over 5 km. The clock starts after the countdown. |
-| Cruise | Drive without traffic, opponents or a finish line. |
+| Endless | Dodge traffic, collect overtakes and beat your distance record. |
+| Sprint | Race five rivals to the finish line 5 km away. |
+| Cruise | Drive indefinitely without traffic or a timer. |
 
-| Action | Keyboard |
-| --- | --- |
-| Accelerate / brake | W / S or Up / Down |
-| Steer | A / D or Left / Right |
-| Nitro | Shift or Space |
-| Pause | Esc or P |
-| Mute | M |
+Endless and Cruise progress to a new environment every 2.2 km. Close passes replenish nitro. Use Pause → End drive for a summary.
 
-Touchscreens have steering arrows, a boost button and pedals. Use Pause → End drive to view results. Records and preferences stay in this browser when local storage is available. File URL storage and fullscreen support vary across browsers.
+## Mobile
 
-## Development
+Open the game in your mobile browser. Portrait and landscape layouts support simultaneous touch inputs. Automatic acceleration starts enabled on touch devices. The **Auto** button switches to manual throttle. The camera button cycles through chase, far chase and hood views. Rendering resolution is capped and decreases under sustained load. Fullscreen availability and media volume control depend on the browser.
 
-- `src/game.js` manages menus, input, local saves and the frame loop.
-- `src/simulation.js` advances the race in fixed time steps.
-- `src/art.js`, `src/cars.js`, `src/road.js` and `src/driver.js` draw the scene and sprites on Canvas 2D.
-- `src/style.css` provides the responsive interface. `assets/fonts` contains the custom bitmap font.
-- `src/audio.js` mixes two original Sound-generated instrumentals and a processed engine loop from `assets/audio` with real-time Web Audio effects.
+| Action | Keyboard | Touch |
+| --- | --- | --- |
+| Accelerate | W / Up | Right pedal |
+| Brake | S / Down | Wide pedal |
+| Steer | A D / Left Right | Direction arrows |
+| Nitro | Space / Shift | Lightning bolt |
+| Camera | C | Camera |
+| Auto acceleration | F | Auto |
+| Pause | P / Esc | Pause |
+| Mute | M | Speaker → Mute all |
 
-Run `node --test tests/*.test.cjs` with Node 20 or later for the simulation and asset checks. The game itself requires no build step. All vehicle names and artwork are fictional.
+## Project layout
+
+- `src/engine.js` implements the WebGL pipeline, mesh builder and shaders.
+- `src/cars.js`, `src/driver.js` and `src/road.js` generate the models, driver outfits and streamed road segments.
+- `src/simulation.js` advances the race at 120 fixed simulation steps per second.
+- `src/game.js`, `src/ui.js` and `src/style.css` handle input, menus, saves and device layout.
+- `src/audio.js` mixes two original Sound-generated instrumentals and a processed motor sample in `assets/audio` with Web Audio effects.
+
+Run `node --test tests/*.test.cjs` on Node 20+ to check the simulation, geometry and camera inputs. These tests do not measure performance on hardware.
+
+GitHub Pages uses the root of the separate `gh-pages` branch. It contains only the runtime files and a .nojekyll marker. Update that branch after changing the game on main.

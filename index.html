@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<meta name="theme-color" content="#21133d">
-<title>Sunset Rush — Arcade Racing</title>
+<meta name="theme-color" content="#0a101b">
+<title>Sunset Rush — 3D Racing</title>
 <link rel="stylesheet" href="src/style.css">
 </head>
 <body>
@@ -12,20 +12,20 @@
   <canvas id="world" aria-hidden="true"></canvas>
   <div id="home">
     <div class="best"><i data-icon="cup"></i><span id="record">0.00 KM</span></div>
-    <canvas id="title" role="img" aria-label="Sunset Rush"></canvas>
+    <div id="title"><b></b>Sunset <em>Rush</em></div>
     <div id="picker">
       <button id="prev" aria-label="Previous car" data-icon="left"></button>
       <button id="next" aria-label="Next car" data-icon="right"></button>
     </div>
-    <div id="model"></div>
+    <div id="vehicle"><small id="position"></small><div id="model"></div><div id="spec"></div></div>
     <nav>
       <button class="btn" id="garage"><i data-icon="car"></i>Garage</button>
-      <button class="btn primary" id="start"><i data-icon="play"></i>Drive</button>
+      <button class="btn primary" id="start">Drive<i data-icon="play"></i></button>
       <button class="btn" id="modes"><i data-icon="flag"></i><span>Endless</span></button>
     </nav>
   </div>
   <div id="hud" hidden>
-    <canvas id="portrait" width="54" height="56"></canvas>
+    <button id="auto" aria-label="Toggle automatic acceleration">Auto</button>
     <div class="run"><span id="mode"></span><b id="distance"></b><small id="extra"></small></div>
     <div id="progress" hidden></div>
     <div id="speedpanel"><div><strong id="speed"></strong> KM/H</div><div id="nitro"><i data-icon="bolt"></i><div class="track"><div id="fuel"></div></div></div></div>
@@ -37,7 +37,8 @@
     </div>
   </div>
   <aside>
-    <button id="driver" title="Driver studio" aria-label="Driver studio"><canvas width="42" height="42"></canvas></button>
+    <button id="driver" title="Driver studio" aria-label="Driver studio"><canvas width="128" height="128"></canvas></button>
+    <button id="camera" aria-label="Change camera" data-icon="camera" hidden></button>
     <button id="audio" title="Sound settings" aria-label="Sound" data-icon="sound"></button>
     <button id="help" title="Controls" aria-label="Controls" data-icon="keys"></button>
     <button id="full" title="Fullscreen" aria-label="Fullscreen" data-icon="full"></button>
@@ -48,12 +49,13 @@
     <div id="content"></div>
   </dialog>
 </main>
-<script src="src/art.js"></script>
+<script src="src/engine.js"></script>
 <script src="src/cars.js"></script>
 <script src="src/road.js"></script>
 <script src="src/driver.js"></script>
 <script src="src/simulation.js"></script>
 <script src="src/audio.js"></script>
+<script src="src/ui.js"></script>
 <script src="src/game.js"></script>
 </body>
 </html>
