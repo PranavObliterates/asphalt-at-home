@@ -1,0 +1,225 @@
+const dialog=$('dialog'),content=$('#content');
+let chosen=0,course=0,mode=0,best=0,fastest=0,run=null,panel='',page=0;
+let keys=new Set(),touches=new Map(),last=0,accum=0,lastPaint=-1,clock=0;
+const all=s=>[...document.querySelectorAll(s)];
+const km=z=>(z/1000).toFixed(2)+' km';
+const elapsed=t=>floor(t/60)+':'+(t%60).toFixed(2).padStart(5,'0');
+const storageKey='sunset-rush-v1';
+function save(){
+  try{
+    const {music,sfx,muted,track}=radio;
+    localStorage.setItem(storageKey,JSON.stringify({chosen,course,mode,best,fastest,look,music,sfx,muted,track}));
+  }catch{} // A drive still works with browser storage disabled.
+}
+try{
+  const data=JSON.parse(localStorage.getItem(storageKey))||{};
+  const valid=(x,length)=>Number.isInteger(x)&&x>=0&&x<length?x:0;
+  chosen=valid(data.chosen,cars.length);course=valid(data.course,routes.length);mode=valid(data.mode,3);
+  best=Math.max(0,+data.best||0);fastest=Math.max(0,+data.fastest||0);
+  if(data.look)for(const [i,key] of Object.keys(look).entries())look[key]=valid(data.look[key],[2,tones.length,cuts.length,dyes.length,styles.length,dyes.length,dyes.length][i]);
+  for(const key of ['music','sfx','track'])if(Number.isInteger(data[key]))radio[key]=valid(data[key],key==='track'?2:101);
+  radio.muted=!!data.muted;
+}catch{}
+function resize(){
+  W=2*round(H*innerWidth/Math.max(1,innerHeight)/2);
+  world.width=W;world.height=H;ctx.imageSmoothingEnabled=false;
+  skyInit();lastPaint=-1;
+}
+function menu(){
+  $('#model').textContent=cars[chosen].name;
+  $('#modes span').textContent=modeNames[mode];
+  $('#modes').title='Mode and location / '+routes[course][0];
+  $('#record').textContent=mode===1&&fastest?elapsed(fastest):km(best);
+  $('#audio').innerHTML=icon(radio.muted?'mute':'sound');
+  $('#home').hidden=!!run;$('#hud').hidden=!run;
+  $('#pause').hidden=!run;$('#driver').hidden=$('#help').hidden=!!run;
+  lastPaint=-1;
+}
+function cycle(n){
+  chosen=(chosen+n+cars.length)%cars.length;menu();save();
+}
+function clearKeys(){
+  touches.clear();keys.clear();all('#touch button').forEach(el=>el.classList.remove('on'));
+}
+function openPanel(name,title,html,wide=false){
+  clearKeys();panel=name;radio.stop();
+  dialog.classList.toggle('wide',wide);
+  $('#heading').textContent=title;content.innerHTML=html;
+  if(!dialog.open)dialog.showModal();
+  dialog.scrollTop=0;$('#back').focus({preventScroll:true});
+}
+function closePanel(){
+  if(panel==='audio')radio.stop();
+  if(panel==='finish'){home();return}
+  if(panel==='help'&&run){pauseGame();return}
+  panel='';dialog.close();save();menu();clearKeys();
+  if(run)radio.play();
+}
+function home(){
+  radio.stop();run=null;panel='';dialog.close();menu();save();clearKeys();
+}
+const btn=(id,label,primary=false)=>'<button id="'+id+'" class="btn '+(primary?'primary':'')+'">'+label+'</button>';
+function options(list,index){
+  return list.map((v,i)=>'<option value="'+i+'" '+(i===index?'selected':'')+'>'+v+'</option>').join('');
+}
+function garage(){
+  const car=cars[chosen];
+  const meter=(name,n)=>'<div class="stat">'+name+'<div class="track"><div style="width:'+round(n)+'%"></div></div></div>';
+  openPanel('garage','Garage / '+(page+1)+' of 3',
+    '<div class="showcase"><canvas width="340" height="96"></canvas><small>Steel rims</small></div>'+
+    '<div class="grid">'+cars.slice(page*8,page*8+8).map((c,i)=>'<button data-id="'+(page*8+i)+'" class="tile '+(chosen===page*8+i?'selected':'')+'"><canvas width="180" height="80"></canvas>'+c.name+'</button>').join('')+'</div>'+
+    '<div class="stat"><button id="older" aria-label="Previous page">'+icon('left')+'</button>'+car.name+' / '+car.max+' km/h<button id="newer" aria-label="Next page">'+icon('right')+'</button></div>'+
+    meter('Acceleration',car.acc*6.2)+meter('Handling',car.grip*10)+btn('use','Use car',true),true);
+  all('.tile').forEach(el=>{
+    const id=Number(el.dataset.id);
+    el.querySelector('canvas').getContext('2d').drawImage(cars[id].sprite,0,0);
+    el.onclick=()=>{chosen=id;menu();garage()};
+  });
+  $('#older').onclick=()=>{page=(page+2)%3;cycle(-8);garage()};
+  $('#newer').onclick=()=>{page=(page+1)%3;cycle(8);garage()};
+  $('#use').onclick=closePanel;
+}
+function modes(){
+  openPanel('modes','Choose a drive',
+    ['Dodge traffic and count overtakes. New scenery every 2.2 km.','Beat five rivals to the 5 km finish.','Just you and the endless open road. No traffic or timer.']
+      .map((v,i)=>'<button class="row '+(mode===i?'selected':'')+'">'+icon(['bolt','flag','car'][i])+'<span>'+modeNames[i]+'<small>'+v+'</small></span></button>').join('')+
+    '<label>Location<select id="location">'+options(routes.map(r=>r[0]),course)+'</select></label>'+btn('apply','Done',true));
+  all('.row').forEach((el,i)=>el.onclick=()=>{mode=i;menu();modes()});
+  $('#location').onchange=e=>{course=Number(e.target.value);menu()};
+  $('#apply').onclick=closePanel;
+}
+function studio(){
+  const colors=['Onyx','Cocoa','Copper','Gold','Ivory','Cherry','Rose','Violet','Cobalt','Aqua','Jade','Silver'];
+  const fields=[
+    ['body','Driver',['Female','Male']],['outfit','Outfit',styles],['fabric','Fabric',colors],['trim','Accent',colors],
+    ['hair','Hair',cuts],['dye','Hair dye',colors],['skin','Skin',['Porcelain','Peach','Amber','Bronze','Umber','Espresso']]
+  ];
+  openPanel('studio','Driver studio','<div class="studio"><canvas width="104" height="164"></canvas><fieldset>'+
+    fields.map(([k,label,list])=>'<label>'+label+'<select data-look="'+k+'">'+options(list,look[k])+'</select></label>').join('')+
+    '</fieldset></div>'+btn('ready','Ready',true),true);
+  all('[data-look]').forEach(el=>el.onchange=()=>{
+    const k=el.dataset.look;
+    look[k]=Number(el.value);
+    if(k==='outfit'){
+      [look.fabric,look.trim]=({7:[0,6],11:[0,5],13:[4,3],14:[8,4]})[look.outfit]||[look.fabric,look.trim];
+      studio();
+    }
+    save();
+  });
+  $('#ready').onclick=closePanel;
+}
+function help(){
+  openPanel('help','Controls',
+    [['Accelerate','W / Up'],['Brake','S / Down'],['Steer','A D / Left Right'],['Nitro','Shift / Space'],['Pause','P / Esc'],['Mute','M']].map(([a,b])=>'<div class="stat">'+a+'<span>'+b+'</span></div>').join('')+
+    '<small>Touch the pedals to drive. Hold the lightning bolt for nitro. Close passes refill it faster.</small><small>Use the flag to change mode and location. Select your portrait to change driver.</small>'+btn('ok','Got it',true));
+  $('#ok').onclick=closePanel;
+}
+function audioSettings(){
+  radio.init();radio.levels();
+  openPanel('audio','Sound',
+    [['music','Music'],['sfx','Engine / FX']].map(([k,label])=>'<label>'+label+'<input type="range" min="0" max="100" id="'+k+'" value="'+radio[k]+'"></label>').join('')+
+    '<button class="row" id="station">'+icon('play')+'Track / '+radio.songs[radio.track]+'</button>'+btn('toggle',radio.muted?'Unmute':'Mute all')+btn('done','Done',true));
+  for(const k of ['music','sfx'])$('#'+k).oninput=e=>{radio[k]=Number(e.target.value);radio.levels()};
+  $('#station').onclick=()=>{radio.next();$('#station').innerHTML=icon('play')+'Track / '+radio.songs[radio.track];radio.song.play().catch(()=>{})};
+  $('#toggle').onclick=()=>{radio.muted=!radio.muted;radio.levels();audioSettings()};
+  $('#done').onclick=closePanel;
+}
+function start(){
+  clearKeys();panel='';dialog.close();document.activeElement?.blur();
+  run=newRun(mode,course,chosen);radio.squeal=-1;radio.play();radio.motor.playbackRate=.45;menu();
+  $('#progress').hidden=mode!==1;
+  $('#progress').innerHTML='<i></i>'.repeat(6);
+  $('#tip').textContent='W / Up  Gas   -   A D  Steer   -   Shift  Nitro';
+  accum=0;save();
+}
+function pauseGame(){
+  if(!run||run.done)return;
+  openPanel('pause','Paused',btn('resume','Resume',true)+btn('retry','Restart')+btn('keys','Controls')+btn('end','End drive'));
+  $('#resume').onclick=closePanel;$('#retry').onclick=start;$('#keys').onclick=help;$('#end').onclick=()=>results(false);
+}
+function results(sprint){
+  const r=run;
+  if(sprint&&(!fastest||r.time<fastest))fastest=r.time;
+  save();
+  openPanel('finish',sprint?(r.rank===1?'Winner!':'Place '+r.rank+' / 6'):'Drive complete',
+    '<canvas class="podium" width="104" height="164"></canvas><div>'+cars[chosen].name+'</div>'+
+    '<div class="stat">Distance<span>'+km(r.z)+'</span></div>'+
+    '<div class="stat">Top speed<span>'+round(r.peak*3.6)+' km/h</span></div>'+
+    (sprint?'<div class="stat">Time<span>'+elapsed(r.time)+'</span></div>':r.mode===0?'<div class="stat">Overtakes<span>'+r.passed+'</span></div>':'')+
+    btn('again','Drive again',true)+btn('exit','Main menu'));
+  $('#again').onclick=start;$('#exit').onclick=home;
+}
+function inputs(){
+  const down=(...codes)=>codes.some(k=>keys.has(k)||[...touches.values()].includes(k));
+  return {gas:down('KeyW','ArrowUp'),brake:down('KeyS','ArrowDown'),left:down('KeyA','ArrowLeft'),
+    right:down('KeyD','ArrowRight'),nitro:down('Space','ShiftLeft','ShiftRight')};
+}
+function hud(r){
+  $('#mode').textContent=modeNames[mode]+' / '+routes[(course+r.sector)%routes.length][0];
+  $('#distance').textContent=mode===1?r.rank+' / 6':km(r.z);
+  $('#extra').textContent=mode===0?r.passed+' passes':mode===1?elapsed(Math.max(0,r.time))+' / '+km(finish-r.z)+' left':'';
+  $('#speed').textContent=round(r.speed*3.6);
+  $('#fuel').style.width=r.fuel+'%';
+  $('#notice').textContent=r.time<0?Math.ceil(-r.time):r.ttl>0?r.banner:'';
+  $('#tip').hidden=r.time>5;
+  if(mode===1)all('#progress i').forEach((el,i)=>el.style.left=(clamp((r.traffic[i]||r).z/finish)*100)+'%');
+}
+function frame(now){
+  const dt=clamp((now-last)/1000,0,.1);last=now;
+  if(!panel)clock+=dt;
+  if(run&&!panel){
+    const k=inputs();accum+=dt;
+    while(accum>=1/120&&!run.done){
+      tick(run,k,1/120,s=>radio.effect(s));accum-=1/120;
+    }
+    if(run.mode===0&&run.z>best)best=run.z;
+    hud(run);radio.update(run);
+    if(run.done)results(true);
+  }
+  if(lastPaint<0||!panel&&(run||now-lastPaint>65)){
+    lastPaint=now;road(run,clock);
+  }
+  animateDriver(now/1000,dt,run);
+  if(!run)paintAvatar($('#driver canvas'));
+  else paintAvatar($('#portrait'));
+  if(panel==='garage')profile($('.showcase canvas'),cars[chosen],now/1000);
+  if(panel==='studio'||panel==='finish')paintAvatar($('#content canvas'),true);
+  requestAnimationFrame(frame);
+}
+$('#back').onclick=closePanel;
+dialog.oncancel=e=>{e.preventDefault();closePanel()};
+$('#prev').onclick=()=>cycle(-1);$('#next').onclick=()=>cycle(1);
+$('#garage').onclick=()=>{page=floor(chosen/8);garage()};
+$('#modes').onclick=modes;$('#driver').onclick=studio;
+$('#audio').onclick=audioSettings;$('#help').onclick=help;
+$('#start').onclick=start;$('#pause').onclick=pauseGame;
+$('#full').hidden=!document.fullscreenEnabled;
+$('#full').onclick=async()=>{
+  try{if(document.fullscreenElement)await document.exitFullscreen();else await $('#app').requestFullscreen()}catch{}
+};
+document.addEventListener('keydown',e=>{
+  if(e.ctrlKey||e.metaKey||e.altKey||panel)return;
+  const k=e.code;
+  if(k==='KeyM'&&!e.repeat){radio.muted=!radio.muted;radio.levels();menu();save();return}
+  if(!run){
+    if(k==='ArrowLeft'||k==='ArrowRight'){e.preventDefault();cycle(k==='ArrowLeft'?-1:1)}
+    if(k==='Enter'&&document.activeElement===document.body&&!e.repeat)start();
+    return;
+  }
+  if(k==='Escape'||k==='KeyP'){if(!e.repeat)pauseGame();return}
+  if(['Space','ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(k))e.preventDefault();
+  keys.add(k);
+});
+document.addEventListener('keyup',e=>keys.delete(e.code));
+all('[data-code]').forEach(el=>{
+  el.onpointerdown=e=>{
+    e.preventDefault();el.setPointerCapture(e.pointerId);touches.set(e.pointerId,el.dataset.code);el.classList.add('on');
+  };
+  el.onlostpointercapture=el.onpointerup=el.onpointercancel=e=>{touches.delete(e.pointerId);el.classList.remove('on')};
+});
+function loseFocus(){clearKeys();save();if(run&&!panel)pauseGame()}
+window.addEventListener('blur',loseFocus);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)loseFocus()});
+window.addEventListener('pagehide',save);
+window.addEventListener('resize',resize);
+resize();menu();requestAnimationFrame(frame);

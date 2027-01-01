@@ -8,7 +8,7 @@ Download the repository ZIP, extract it and open **index.html** in a modern brow
 
 - **Drive** starts the selected mode. Hold W or Up to accelerate.
 - The **flag** opens mode and location selection. Endless and Cruise change scenery every 2.2 km. Sprint stays in the chosen location.
-- The **garage** shows eight cars per page. Use the arrows to switch pages. Cars share an arcade chassis with different body details, top speeds, acceleration and handling.
+- The **garage** shows eight cars per page. Use the arrows to switch pages. All cars have steel rims. Cars share an arcade chassis with different body details, top speeds, acceleration and handling.
 - The **portrait** opens the driver studio. Change clothing, colors, hairstyle, and skin tone. Hair and clothing motion is stylized. The driver appears in the studio, desktop HUD and results.
 - The **speaker** controls the radio, music volume, engine and effects. Music begins when you start driving.
 
