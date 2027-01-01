@@ -98,6 +98,23 @@ void main(){
     p.x+=f*f*(pose.x+.035*sin(state.x*4.-6.*f+p.z*18.));
     p.z+=f*.022*cos(state.x*3.-7.*f+9.*p.x);
   }
+  if(pose.z>.5&&mat!=9){
+    // The driver preview supplies height scale in pose.y. Keep breathing,
+    // blinking and subtle changes of gaze synchronized with the head.
+    float time=state.x+(pose.y-1.)*30.;
+    if(mat==16){
+      float blink=1.-smoothstep(.006,.105,abs(mod(time,4.35)-3.9));
+      float lid=pose.y*(pose.y>1.02?1.629:1.632);
+      p.y=mix(p.y,lid,blink*.96);
+    }
+    float gaze=.077*sin(time*.81)*smoothstep(1.44,1.55,p.y/pose.y);
+    mat2 turn=mat2(cos(gaze),-sin(gaze),sin(gaze),cos(gaze));
+    p.xz=turn*p.xz;
+    n.xz=turn*n.xz;
+    float breath=smoothstep(1.07,1.43,p.y/pose.y)*sin(2.35*time);
+    p.y+=breath*.004;
+    p.z-=breath*.003;
+  }
   P=model*p+origin;N=model*n;
   vec3 v=transpose(camera)*(P-eye);
   gl_Position=vec4(v.xy*projection.xy,v.z*1.00015-.14001,v.z);
@@ -111,6 +128,7 @@ precision highp float;
 in vec3 P,N,base;
 flat in int mat;
 uniform vec3 eye,sun,projection,hero;
+uniform mat3 camera;
 uniform vec4 state;
 uniform vec3 pose;
 out vec4 frag;
@@ -147,11 +165,47 @@ vec3 sky(vec3 v,float night){
   }
   return c;
 }
+// Dusk on the waterfront behind the driver.
+vec3 waterfront(vec2 uv){
+  float y=uv.y;
+  vec3 c=mix(vec3(1.,.51,.37),vec3(.18,.125,.37),smoothstep(.35,.95,y));
+  c+=vec3(.18,.025,.085)*smoothstep(.78,1.,y);
+  vec2 p=vec2((uv.x-.76)*projection.y/projection.x,y-.58);
+  c+=vec3(.35,.18,.04)*exp(-length(p)*5.);
+  c=mix(c,vec3(1.,.94,.69),1.-smoothstep(.095,.099,length(p)));
+  float x=uv.x*24.;
+  for(int i=0;i<2;i++){
+    float a=float(i),q=x*(1.-a*.41)+7.*a;
+    float h=.37+.19*hash(vec2(floor(q),a))-.09*a;
+    h+=.022*step(.4,fract(q))*step(fract(q),.65);
+    float coverage=smoothstep(-.003,.003,h-y)*smoothstep(.01,.07,fract(q));
+    vec3 tower=mix(vec3(.62,.32,.42),vec3(.22,.15,.31),a);
+    vec2 grid=vec2(q*5.,y*84.);
+    float lit=step(.77,hash(floor(grid)))*step(.5,fract(grid.x))*step(.5,fract(grid.y));
+    c=mix(c,tower+lit*vec3(.32,.21,.08),coverage);
+  }
+  if(y<.34){
+    float shimmer=noise(vec2(uv.x*9.,y*395.)+state.x*.18);
+    c=mix(vec3(.18,.18,.37),vec3(.96,.46,.43),.4*shimmer+.3*y);
+    c+=vec3(.9,.6,.25)*shimmer*exp(-abs(p.x)*22.);
+  }
+  if(y<.22){
+    float deck=smoothstep(.01,.25,y);
+    c=mix(vec3(.059,.06,.14),vec3(.29,.24,.37),deck);
+    c+=vec3(.86,.32,.18)*smoothstep(.211,.222,y);
+    c*=1.-.86*exp(-length(vec2((uv.x-.5)*projection.y/projection.x*10.,(y-.056)*57.)));
+  }
+  c-=.24*dot(uv-.5,uv-.5);
+  return c+.012*(hash(gl_FragCoord.xy)-.5);
+}
 void main(){
   vec3 dir=normalize(P-eye);
   float night=state.y;
   vec3 color;
-  if(mat==9)color=sky(dir,night);
+  if(mat==9){
+    vec2 uv=(transpose(camera)*(P-eye)).xy*projection.xy*.5+.5;
+    color=pose.z>.5?waterfront(uv):sky(dir,night);
+  }
   else{
     vec3 n=normalize(N);if(dot(n,dir)>0.)n=-n;
     vec3 refl=reflect(dir,n);
@@ -193,6 +247,13 @@ void main(){
     }
     if(mat==7)color=base;
     if(mat==8)color=mix(vec3(.09,.51,.59),vec3(.05,.11,.22),night)+.1*noise(P.xz*vec2(2.,9.)+state.x*.4)+pow(spec,28.)*vec3(.89,.51,.21);
+    if(pose.z>.5){
+      float edge=pow(max(0.,dot(n,normalize(vec3(.92,.26,.54)))),2.);
+      float bounce=pow(max(0.,dot(n,normalize(vec3(-1.,.33,.35)))),3.);
+      if(mat==15)color=base*(vec3(.61,.50,.52)+vec3(.55,.55,.52)*diff)+.06*pow(spec,14.);
+      color+=edge*vec3(.72,.29,.17)+bounce*vec3(.23,.32,.55)+rim*vec3(.16,.08,.11);
+      color*=.67+.33*smoothstep(.015,.18,P.y);
+    }
     float fog=1.-exp(-max(0.,distance(eye,P)-14.)*.0042);
     color=mix(color,mix(vec3(.66,.73,.74),vec3(.23,.22,.39),night),fog);
   }
