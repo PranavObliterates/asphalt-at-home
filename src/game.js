@@ -97,6 +97,7 @@ function modes(){
 function studio(){
   const names=['Onyx','Cocoa','Copper','Gold','Ivory','Cherry','Rose','Violet','Cobalt','Aqua','Jade','Silver'];
   const tonesList=['Porcelain','Peach','Amber','Bronze','Umber','Espresso'];
+  const lipNames=['Natural','Rosewood','Coral','Scarlet','Berry','Plum'];
   const tabs=(id,labels)=>'<div class="switch" id="'+id+'">'+labels.map((v,i)=>
     '<button aria-pressed="'+(i===0)+'">'+v+'</button>').join('')+'</div>';
   const leads=drivers.map((name,i)=>'<button class="lead" aria-pressed="'+(look.body===i)+'">'+
@@ -105,9 +106,6 @@ function studio(){
     '<output id="'+key+'-name"></output></div><div class="palette">'+colors.map((c,i)=>
       '<button style="--color:'+c+'" data-field="'+key+'" data-value="'+i+'" title="'+labels[i]+
       '" aria-label="'+label+' / '+labels[i]+'"></button>').join('')+'</div></div>';
-  const picker=(k,list)=>'<div class="stepper"><button aria-label="Previous '+k+'">'+icon('left')+'</button>'+
-    '<select id="'+k+'" aria-label="'+(k==='hair'?'Hairstyle':'Outfit')+'">'+options(list,look[k])+'</select>'+
-    '<button aria-label="Next '+k+'">'+icon('right')+'</button></div>';
   fitting.shot=0;fitting.angle=-.31;
   openPanel('studio','Choose your driver',
     '<div class="studio"><div class="stage"><canvas id="avatar" width="480" height="680" aria-label="3D driver. Drag to rotate."></canvas>'+
@@ -115,15 +113,89 @@ function studio(){
     tabs('shots',['Full body','Torso','Face'])+'</div>'+
     '<div class="custom"><div class="leads">'+leads+'</div>'+
     tabs('edits',['Wardrobe','Appearance'])+
-    '<div id="wardrobe">'+picker('outfit',styles)+swatches('fabric','Fabric')+swatches('trim','Accent')+'</div>'+
-    '<div id="features" hidden>'+picker('hair',cuts)+swatches('dye','Hair colour')+swatches('skin','Skin tone',tones,tonesList)+'</div>'+
+    '<div id="wardrobe"><div id="outfit-picker"></div>'+swatches('fabric','Fabric')+swatches('trim','Accent')+'</div>'+
+    '<div id="features" hidden><div id="hair-picker"></div>'+swatches('dye','Hair colour')+swatches('skin','Skin tone',tones,tonesList)+
+    '<div id="makeup">'+swatches('lip','Lipstick',lipColours,lipNames)+'</div></div>'+
     btn('ready','Select driver',true)+'</div></div>',true);
   const canvas=$('#avatar');
   const mark=(selector,i)=>all(selector).forEach((el,j)=>el.setAttribute('aria-pressed',String(i===j)));
+  let displayedBody;
+  const label=key=>key==='hair'?'Hairstyle':'Outfit';
+  function closeGallery(){
+    const trigger=$('.browse[aria-expanded="true"]');
+    if(!trigger)return;
+    trigger.setAttribute('aria-expanded','false');
+    $('#'+trigger.id+'-choices').hidden=true;
+    trigger.closest('.browsing').classList.remove('browsing');
+  }
+  function mountPicker(key){
+    const list=driverOptions(look.body,key),name=label(key);
+    const slot=$('#'+key+'-picker');
+    slot.classList.toggle('illustrated',look.body===0);
+    const control=look.body?
+      '<select id="'+key+'" aria-label="'+name+'">'+options(list,look[key])+'</select>':
+      '<button class="browse" id="'+key+'" aria-expanded="false" aria-controls="'+key+'-choices"></button>';
+    slot.innerHTML='<div class="stepper"><button aria-label="Previous '+name+'">'+icon('left')+'</button>'+
+      control+'<button aria-label="Next '+name+'">'+icon('right')+'</button></div>';
+    const trigger=$('#'+key);
+    const choose=i=>{
+      closeGallery();
+      if(key==='outfit')chooseOutfit(i);
+      else look.hair=i;
+      refresh();
+    };
+    trigger.previousElementSibling.onclick=()=>choose((look[key]+list.length-1)%list.length);
+    trigger.nextElementSibling.onclick=()=>choose((look[key]+1)%list.length);
+    if(look.body){
+      trigger.onchange=()=>choose(Number(trigger.value));
+      return;
+    }
+    const gallery=document.createElement('div');
+    gallery.id=key+'-choices';gallery.className='lookbook';gallery.hidden=true;
+    gallery.setAttribute('role','group');gallery.setAttribute('aria-label',name+' choices');
+    slot.append(gallery);
+    trigger.onclick=()=>{
+      if(!gallery.hidden){closeGallery();return}
+      slot.parentElement.classList.add('browsing');
+      trigger.setAttribute('aria-expanded','true');
+      gallery.innerHTML=list.map((v,i)=>'<button data-choice="'+i+'" aria-pressed="'+(i===look[key])+'">'+
+        niaArtwork(key,i)+'<span>'+v+'</span></button>').join('');
+      gallery.hidden=false;
+      const current=gallery.children[look[key]];
+      current.focus({preventScroll:true});
+      current.scrollIntoView({block:'nearest'});
+    };
+    trigger.onkeydown=e=>{
+      if(e.key==='ArrowDown'){e.preventDefault();trigger.click()}
+    };
+    gallery.onclick=e=>{
+      const item=e.target.closest('[data-choice]');
+      if(!item)return;
+      choose(Number(item.dataset.choice));
+      trigger.focus({preventScroll:true});
+    };
+    gallery.onkeydown=e=>{
+      const i=Number(e.target.dataset.choice);
+      const next={ArrowLeft:i-1,ArrowRight:i+1,ArrowUp:i-3,ArrowDown:i+3,Home:0,End:list.length-1}[e.key];
+      if(next===undefined)return;
+      e.preventDefault();
+      gallery.children[clamp(next,0,list.length-1)].focus();
+    };
+  }
   function refresh(){
     mark('.lead',look.body);
+    $('#makeup').hidden=look.body!==0;
     $('#ready').textContent='Select '+drivers[look.body].split(' ')[0];
-    $('#outfit').value=look.outfit;$('#hair').value=look.hair;
+    if(displayedBody!==look.body){
+      closeGallery();displayedBody=look.body;
+      mountPicker('outfit');mountPicker('hair');
+    }
+    for(const key of ['outfit','hair']){
+      const list=driverOptions(look.body,key),control=$('#'+key),i=look[key];
+      if(look.body){control.value=i;continue}
+      control.innerHTML=niaArtwork(key,i)+'<span><small>'+label(key)+' &nbsp; '+String(i+1).padStart(2,'0')+
+        ' / '+list.length+'</small><b>'+list[i]+'</b></span><i aria-hidden="true"></i>';
+    }
     all('[data-field]').forEach(el=>{
       const key=el.dataset.field;
       el.setAttribute('aria-pressed',String(look[key]===Number(el.dataset.value)));
@@ -136,21 +208,15 @@ function studio(){
   });
   all('#shots button').forEach((el,i)=>el.onclick=()=>{fitting.shot=i;mark('#shots button',i)});
   all('#edits button').forEach((el,i)=>el.onclick=()=>{
+    closeGallery();
     $('#wardrobe').hidden=!!i;$('#features').hidden=!i;mark('#edits button',i);
   });
-  for(const key of ['hair','outfit']){
-    const select=$('#'+key);
-    select.onchange=()=>{
-      if(key==='outfit')chooseOutfit(Number(select.value));
-      else look[key]=Number(select.value);
-      refresh();
-    };
-    const step=n=>{select.selectedIndex=(look[key]+n+select.length)%select.length;select.onchange()};
-    select.previousElementSibling.onclick=()=>step(-1);
-    select.nextElementSibling.onclick=()=>step(1);
-  }
   all('[data-field]').forEach(el=>el.onclick=()=>{
-    look[el.dataset.field]=Number(el.dataset.value);rememberFabric();refresh();
+    const field=el.dataset.field;
+    look[field]=Number(el.dataset.value);
+    if(field==='lip'){fitting.shot=2;mark('#shots button',2)}
+    if(field==='fabric'||field==='trim')rememberFabric();
+    refresh();
   });
   let pointer;
   canvas.onpointerdown=e=>{
@@ -261,7 +327,12 @@ function frame(now){
 $('#camera').onclick=()=>{view=(view+1)%3;syncControls();save()};
 $('#auto').onclick=toggleAuto;
 $('#back').onclick=closePanel;
-dialog.oncancel=e=>{e.preventDefault();closePanel()};
+dialog.oncancel=e=>{
+  e.preventDefault();
+  const trigger=$('.browse[aria-expanded="true"]');
+  if(trigger){trigger.click();trigger.focus({preventScroll:true});return}
+  closePanel();
+};
 $('#prev').onclick=()=>cycle(-1);$('#next').onclick=()=>cycle(1);
 $('#garage').onclick=()=>{page=floor(chosen/8);garage()};
 $('#modes').onclick=modes;$('#driver').onclick=studio;

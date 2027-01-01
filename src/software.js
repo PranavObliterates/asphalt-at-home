@@ -62,6 +62,11 @@ class SoftwareRenderer{
             const f=mat===12?clamp((1.68-y)*1.9):clamp((1.03-y)*1.4);
             x+=f*f*(wind+.035*sin(time*4-6*f+z*18));z+=f*.022*cos(time*3-7*f+9*x);
           }
+          if(mat===18){
+            const fall=clamp((1.59-y)*1.8),freedom=.38+.47*clamp((z+.05)/.15);
+            x+=fall*fall*freedom*(wind+.018*sin(t*3-fall*4+z*12));
+            z+=fall*.009*cos(t*2.3-fall*5+x*7);
+          }
           if(mat===16)y+=(scale*(scale>1.02?1.629:1.632)-y)*clamp(1-abs(t%4.35-3.9)*10);
           const yaw=.077*sin(t*.81)*clamp((y/scale-1.44)/.11);
           const oldX=x;x=x*cos(yaw)+z*sin(yaw);z=z*cos(yaw)-oldX*sin(yaw);
@@ -80,8 +85,16 @@ class SoftwareRenderer{
         if(shine)light+=.25+.16*ny;
         if(mat===4||mat===7)light=1.14+brake*.37;
         else light*=1-night*.52;
-        const edge=studio?Math.max(0,nx*.92+ny*.26+nz*.54)**2:0;
-        const fog=clamp((out[2]-25)*.004,0,.88),spec=shine?.42*Math.max(0,ny)**6:0;
+        let edge=studio?Math.max(0,nx*.92+ny*.26+nz*.54)**2:0;
+        const fog=clamp((out[2]-25)*.004,0,.88);
+        let spec=shine?.42*Math.max(0,ny)**6:0;
+        if(studio&&scale<1.02){
+          edge*=mat===16?.12:.62;
+          if(mat===15||mat===17)light=.56+.52*diff+.043*ny;
+          if(mat===16)light=.79+.23*diff;
+          if(mat>=19&&mat<=21)light=.48+.48*diff+.052*ny;
+          if(mat===17||mat===18||mat===20)spec=.095*diff**9;
+        }
         out[3]=255*((v[i+6]*light+spec+edge*.5)*(1-fog)+fog*(.72-night*.51));
         out[4]=255*((v[i+7]*light+spec+edge*.2)*(1-fog)+fog*(.72-night*.49));
         out[5]=255*((v[i+8]*(light+.056)+spec+edge*.13)*(1-fog)+fog*(.85-night*.5));

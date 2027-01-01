@@ -89,10 +89,15 @@ uniform mat3 model,camera;
 uniform vec4 state;
 uniform vec3 pose;
 out vec3 P,N,base;
+out vec3 fabric;
 flat out int mat;
 void main(){
   mat=int(color.a+.5);base=color.rgb;
   vec3 p=position,n=normal;
+  // Each swept section emits two triangles (left, right, right, left,
+  // right, left). Interpolate across the lock to keep highlights attached.
+  int corner=gl_VertexID%6;
+  fabric=vec3((corner==1||corner==2||corner==4)?1.:0.,position.y,position.x+.37*position.z);
   if(mat==12||mat==13){
     float f=mat==12?clamp((1.68-p.y)*1.9,0.,1.):clamp((1.03-p.y)*1.4,0.,1.);
     p.x+=f*f*(pose.x+.035*sin(state.x*4.-6.*f+p.z*18.));
@@ -102,6 +107,12 @@ void main(){
     // The driver preview supplies height scale in pose.y. Keep breathing,
     // blinking and subtle changes of gaze synchronized with the head.
     float time=state.x+(pose.y-1.)*30.;
+    if(mat==18){
+      float fall=clamp((1.59-p.y)*1.8,0.,1.);
+      float freedom=mix(.38,.85,smoothstep(-.05,.1,p.z));
+      p.x+=fall*fall*freedom*(pose.x+.018*sin(time*3.-fall*4.+p.z*12.));
+      p.z+=fall*.009*cos(time*2.3-fall*5.+p.x*7.);
+    }
     if(mat==16){
       float blink=1.-smoothstep(.006,.105,abs(mod(time,4.35)-3.9));
       float lid=pose.y*(pose.y>1.02?1.629:1.632);
@@ -126,6 +137,7 @@ void main(){
 const fragmentSource=`#version 300 es
 precision highp float;
 in vec3 P,N,base;
+in vec3 fabric;
 flat in int mat;
 uniform vec3 eye,sun,projection,hero;
 uniform mat3 camera;
@@ -251,7 +263,45 @@ void main(){
       float edge=pow(max(0.,dot(n,normalize(vec3(.92,.26,.54)))),2.);
       float bounce=pow(max(0.,dot(n,normalize(vec3(-1.,.33,.35)))),3.);
       if(mat==15)color=base*(vec3(.61,.50,.52)+vec3(.55,.55,.52)*diff)+.06*pow(spec,14.);
-      color+=edge*vec3(.72,.29,.17)+bounce*vec3(.23,.32,.55)+rim*vec3(.16,.08,.11);
+      float strength=1.;
+      if(pose.y<1.02){
+        // Nia's materials. Keep the upper eyelid, nose and cheek gradients
+        // visible in both direct and reflected light.
+        strength=.65;
+        if(mat==15||mat==17){
+          float wrap=clamp((dot(n,sun)+.24)/1.24,0.,1.);
+          float neck=1.-.25*exp(-pow(abs(P.y-1.502)*24.,2.));
+          color=base*(vec3(.52,.43,.46)+vec3(.57,.57,.54)*wrap)*neck;
+          color+=vec3(1.,.86,.8)*(.038*pow(spec,12.)+.028*pow(spec,49.));
+          if(mat==17)color+=vec3(.24,.17,.17)*pow(spec,34.);
+        }
+        if(mat==16){
+          color=base*(.79+.26*diff);
+          strength=.12;
+        }
+        if(mat==18){
+          vec3 tangent=dFdx(P)*dFdy(fabric.x)-dFdy(P)*dFdx(fabric.x);
+          tangent*=inversesqrt(max(dot(tangent,tangent),1.e-16));
+          float along=dot(tangent,normalize(sun-dir));
+          float shine=pow(max(0.,1.-along*along),28.)*diff;
+          float u=fabric.x*13.+.32*sin(fabric.y*34.+fabric.z*9.);
+          float strand=(noise(vec2(u,fabric.y*4.))-.5)*(1.-smoothstep(.34,1.4,fwidth(u)));
+          float lock=noise(vec2(fabric.x*3.,fabric.y*7.+fabric.z));
+          color=base*light*(.82+.31*lock+.58*strand);
+          color+=vec3(1.,.83,.71)*shine*(.103+.071*lock+.15*strand);
+          strength=.46;
+        }
+        if(mat>=19&&mat<=21){
+          // Knit, satin and denim. Fade the weave away at full-body scale.
+          float thread=mat==21?fabric.y+fabric.z*.5:fabric.y;
+          float weave=sin(thread*2300.)*(1.-smoothstep(.8,3.1,fwidth(thread)*2300.));
+          color=base*(vec3(.49,.475,.51)+vec3(.51,.49,.45)*diff+.055*n.y+.036*weave);
+          if(mat==20)color+=vec3(1.,.91,.88)*(.12*pow(spec,16.)+.077*rim);
+          if(mat==21)color+=.043*rim;
+          strength=.55;
+        }
+      }
+      color+=strength*(edge*vec3(.72,.29,.17)+bounce*vec3(.23,.32,.55)+rim*vec3(.16,.08,.11));
       color*=.67+.33*smoothstep(.015,.18,P.y);
     }
     float fog=1.-exp(-max(0.,distance(eye,P)-14.)*.0042);
