@@ -8,7 +8,7 @@ const storageKey='sunset-rush-v1';
 function save(){
   try{
     const {music,sfx,muted,track}=radio;
-    localStorage.setItem(storageKey,JSON.stringify({chosen,course,mode,best,fastest,look,looks,music,sfx,muted,track,view,autoGas}));
+    localStorage.setItem(storageKey,JSON.stringify({chosen,course,mode,best,fastest,look,looks,closets,music,sfx,muted,track,view,autoGas}));
   }catch{} // A drive still works with browser storage disabled.
 }
 try{
@@ -22,7 +22,7 @@ try{
   if(typeof data.autoGas==='boolean')autoGas=data.autoGas;
 }catch{}
 function resize(){
-  const budget=(touchDevice?840000:2050000)*quality;
+  const budget=(worldRenderer.software?270000:touchDevice?840000:2050000)*quality;
   const ratio=Math.min(window.devicePixelRatio||1,Math.sqrt(budget/Math.max(1,innerWidth*innerHeight)));
   world.width=Math.max(1,round(innerWidth*ratio));world.height=Math.max(1,round(innerHeight*ratio));
   lastPaint=-1;
@@ -141,11 +141,8 @@ function studio(){
   for(const key of ['hair','outfit']){
     const select=$('#'+key);
     select.onchange=()=>{
-      look[key]=Number(select.value);
-      if(key==='outfit'){
-        const colors=({7:[0,6],11:[0,5],13:[4,3],14:[8,4]})[look.outfit];
-        if(colors)[look.fabric,look.trim]=colors;
-      }
+      if(key==='outfit')chooseOutfit(Number(select.value));
+      else look[key]=Number(select.value);
       refresh();
     };
     const step=n=>{select.selectedIndex=(look[key]+n+select.length)%select.length;select.onchange()};
@@ -153,7 +150,7 @@ function studio(){
     select.nextElementSibling.onclick=()=>step(1);
   }
   all('[data-field]').forEach(el=>el.onclick=()=>{
-    look[el.dataset.field]=Number(el.dataset.value);refresh();
+    look[el.dataset.field]=Number(el.dataset.value);rememberFabric();refresh();
   });
   let pointer;
   canvas.onpointerdown=e=>{
@@ -244,7 +241,7 @@ function frame(now){
     if(run.done)results(true);
   }
   if(lastPaint<0||!panel&&(run||now-lastPaint>65)){
-    lastPaint=now;road(run,clock);
+    lastPaint=now;road(run,clock);worldRenderer.finish?.();
   }
   if(now-lastPortrait>42){
     lastPortrait=now;
@@ -255,6 +252,7 @@ function frame(now){
         paintAvatar($('#avatar'),true,now/1000,fitting);
         driverPortrait(all('.lead canvas')[look.body],look.body);
       }else if(panel)paintAvatar($('#content canvas'),true,now/1000);
+      else if(preview.software)driverPortrait($('#driver canvas'),look.body);
       else paintAvatar($('#driver canvas'),false,now/1000);
     }
   }

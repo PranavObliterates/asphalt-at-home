@@ -8,16 +8,33 @@ const looks=[
   {body:0,skin:1,hair:8,dye:0,outfit:8,fabric:5,trim:4},
   {body:1,skin:2,hair:1,dye:0,outfit:1,fabric:8,trim:4}
 ];
+// Each outfit keeps its own fabric and trim for each driver.
+const outfitColors=[[2,4],[8,4],[4,0],[0,2],[9,4],[7,11],[8,4],[0,6],
+  [5,4],[9,3],[5,0],[0,5],[7,6],[4,3],[8,4],[6,4]];
+const closets=looks.map(()=>outfitColors.map(pair=>pair.slice()));
 let look=looks[0];
+function chooseOutfit(index){
+  look.outfit=index;
+  [look.fabric,look.trim]=closets[look.body][index];
+}
+function rememberFabric(){
+  closets[look.body][look.outfit]=[look.fabric,look.trim];
+}
 function restoreDrivers(data){
   const fields={skin:tones,hair:cuts,dye:dyes,outfit:styles,fabric:dyes,trim:dyes};
   const active=data.look?.body===1?1:0;
   looks.forEach((profile,i)=>{
     const saved=i===active?data.look:data.looks?.[i];
+    closets[i].forEach((pair,j)=>{
+      const value=data.closets?.[i]?.[j];
+      if(Array.isArray(value)&&value.length===2&&value.every(n=>Number.isInteger(n)&&n>=0&&n<dyes.length))
+        closets[i][j]=value.slice();
+    });
     for(const [key,choices] of Object.entries(fields)){
       const value=saved?.[key];
       if(Number.isInteger(value)&&value>=0&&value<choices.length)profile[key]=value;
     }
+    closets[i][profile.outfit]=[profile.fabric,profile.trim];
   });
   look=looks[active];
 }
@@ -225,18 +242,27 @@ function driverMesh(profile=look){
   ];
   const loose=[3,6,7,14].includes(o);
   const hem=[7,8].includes(o)?1.163:[9,12].includes(o)?1.198:.98;
+  const jacket=o===3||o===6||o===7;
   const trunk=sections.map(row=>circle(56,t=>{
     const y=row[0],ease=loose&&y>hem?.018*bell((y-1.1)/.18):0;
-    const x=(row[1+m]+ease)*sin(t),front=cos(t);
+    const padding=jacket&&y>=hem&&y<1.419?.013:0;
+    const x=(row[1+m]+ease+padding)*sin(t),front=cos(t);
     const shape=m?.51+.55*bell((abs(x)-.108)/.077):.49+.54*bell((abs(x)-.086)/.066);
     const relief=(row[5+m]||0)*shape*Math.max(0,front)**.58;
     const seat=.019*bell((y-.91)/.104);
     const lats=m?.022*bell((y-1.302)/.105)*Math.max(0,-front):0;
     const absLine=m?.008*bell((abs(x)-.046)/.04)*bell((y-1.11)/.128)*(.7+.3*cos(y*100)):0;
-    const curve=front>0&&straps&&o!==11?.037*bell((y-1.333)/.051)*(abs(sin(t))-.42):0;
+    let curve=0;
+    const line=bell((y-1.334)/.046);
+    if(straps&&front>0){
+      curve=.038*line*(abs(sin(t))-.42);
+      if(o===11||o===13)curve=.025*line*bell((abs(x)-.072)/.045);
+      if(o===10)curve=.029*line*sin(t);
+      if(o===9||o===12)curve=.033*line*bell((abs(x)-.084)/.052);
+    }
     // Raise the leg openings towards the hips on one-piece and swim suits.
     const lift=[9,11,5].includes(o)?.052*abs(sin(t))*clamp((.98-y)/.133):0;
-    return [x,y+curve+lift,seat-(row[3+m]+ease)*front-relief+lats-absLine*Math.max(0,front)];
+    return [x,y+curve+lift,seat-(row[3+m]+ease+padding)*front-relief+lats-absLine*Math.max(0,front)];
   }));
   const chestPanel=(_,t,i)=>{
     const y=(sections[i-1][0]+sections[i][0])*.5;
@@ -253,7 +279,7 @@ function driverMesh(profile=look){
     if(y<hem+.018&&hem>1)return [accent];
     if(straps&&y>1.334){
       const width=o===9||o===12?.12:.245;
-      if(o===11||abs(side-.65)>width||y>1.419)return flesh;
+      if(o===11||o===13||o===10&&sin(t)<0||abs(side-.65)>width||y>1.419)return flesh;
       if(o===1&&side>.79)return [accent];
     }
     if(y>1.44&&!sleeves&&o!==6)return flesh;
@@ -263,14 +289,44 @@ function driverMesh(profile=look){
       if(side>cut+.09)return [ink];
       if(side>cut||y>1.401||front<-.99)return [accent];
     }
+    if(o===1&&side>.965)return [accent];
+    if(o===2&&y>1.256&&y<1.31&&front>.25)return [accent];
     if(o===3&&front>.82)return [ink];
+    if(o===3&&front>.74)return [accent];
+    if(o===4&&side>.9)return [accent];
+    if(o===5&&side>.87+.07*sin(16*y))return [accent];
+    if(o===7&&(y<1.198||front>.947))return [accent];
+    if(o===8&&side>.93)return [shade(cloth,.66)];
+    if(o===10&&side>.97)return [accent];
+    if(o===11&&y<1.028&&y>.979)return [accent,1];
+    if(o===12&&y<1.235)return [accent];
+    if(o===13&&side>.79)return [shade(cloth,.91)];
     if(o===6&&front>.84)return [accent];
     if(o===14&&y>1.29+.134*side)return [accent];
     return [cloth,glossy];
   };
   const below=trunk[0].map(([x,y,z],j)=>[x*.975,.79,z*(.76+.2*abs(sin(j*PI/28)))]);
   const hipNormals=drape(g,trunk,chestPanel,{before:below});
-  if(straps&&o!==11)for(const s of sides){
+  // Raised trim follows the actual contour even on the two different
+  // chest profiles. The surface underneath stays closed along every seam.
+  const piping=(row,c,r=.0035,mat=0)=>{
+    const points=row.map(([x,y,z])=>[x*1.017,y,z*1.022,r]);
+    line(g,points,c,mat);
+  };
+  if(straps)piping(trunk.at(-7),accent,o===13?.005:.003);
+  if(o===6||o===3){
+    for(const side of sides){
+      const dart=trunk.slice(5,22).map(row=>{
+        const [x,y,z]=row[6];return [side*x,y,z-.006,.003];
+      });
+      line(g,dart,accent);
+      if(o===6)for(const j of [7,10,13,16,19]){
+        const [x,y,z]=trunk[j][6];g.oval(side*x,y,z-.01,.007,.007,.005,'#e3cc8d',3,8);
+      }
+    }
+  }
+  if(straps&&o!==11&&o!==13)for(const s of sides){
+    if(o===10&&s<0)continue;
     const i=o===9||o===12?1:2;
     const strap=trunk.slice(-6,-2).map(r=>r.slice(6-i,7+i).map(([x,y,z])=>[x*s,y+.002,z-.002]));
     const back=trunk.slice(-6,-2).reverse().map(r=>r.slice(22-i,23+i).reverse().map(([x,y,z])=>[x*s,y+.002,z+.002]));
@@ -280,7 +336,7 @@ function driverMesh(profile=look){
     loft(g,[[1.423,0,0,neck+.034,.081],[1.463,0,0,neck+.011,.071],[1.475,0,0,neck+.009,.069],
       [1.475,0,0,neck,.057]],(y)=>[y>1.463||o===11?accent:ink]);
   }
-  if([0,3,6,7].includes(o)){
+  if([0,7].includes(o)){
     const seam=trunk.filter(row=>row[0][1]>=hem&&row[0][1]<=1.44)
       .map(row=>[0,row[0][1],row[0][2]-.003,.004]);
     line(g,seam,ink);
@@ -298,6 +354,12 @@ function driverMesh(profile=look){
     g.box(0,.993,-.112,.061,.024,.01,ink);
     g.box(0,.993,-.118,.04,.014,.006,accent,3);
   }
+  if(o===7||o===9||o===12){
+    const row=trunk[o===7?20:17];
+    const [,y,z]=row[0];
+    for(const s of sides)g.tube([0,y,z-.011],[.031*s,y+.008,z-.017],.004,.013,accent,0,8);
+    g.oval(0,y,z-.018,.009,.01,.009,accent,3,8);
+  }
   if(o===11||o===14){
     for(const s of sides)g.tube([0,1.435,-.087],[s*.05,1.435,-.078],.009,.026,cloth,0,8);
     g.oval(0,1.435,-.089,.013,.016,.01,accent);
@@ -308,15 +370,22 @@ function driverMesh(profile=look){
         .map(([x,y,z])=>[s*x,y,z-.005]));
       g.strip(collar,accent,0,true);
     }
-    g.oval(0,1.316,-.17,.017,.016,.014,'#ac1e3e');
-    g.tube([0,1.316,-.17],[0,1.218,-.174],.018,.007,'#ac1e3e');
+    const tie=trunk.slice(13,20).reverse().map(r=>[0,r[0][1],r[0][2]-.012,.013]);
+    g.oval(...tie[0].slice(0,3),.022,.016,.014,'#ac1e3e');
+    line(g,tie,'#ac1e3e');
   }
   if(o===11)for(const s of sides){
     loft(g,[[1.75,s*.042,0,.017,.017],[1.86,s*.068,.002,.036,.021],
       [1.954,s*.082,.02,.028,.014],[2.011,s*.091,.025,.002,.002]],
       (_,t)=>[cos(t)>.7?accent:cloth,1]);
   }
+  if(o===11)g.oval(0,.89,.176,.069,.068,.069,accent,0,16);
   if(o===13){
+    for(let i=-4;i<=4;i++){
+      const a=i*.27;
+      g.oval(.099*sin(a),1.762+.026*cos(a),-.099*cos(a),.015,.014,.017,cloth,0,10);
+      g.oval(.103*sin(a),1.767+.022*cos(a),-.109*cos(a),.008,.009,.009,accent,3,8);
+    }
     g.oval(0,1.763,.057,.129,.058,.101,accent);
     loft(g,[[1.736,0,.112,.124,.056],[1.5,0,.206,.181,.071],[1.077,0,.274,.224,.05]],()=>['#eee9ff',12]);
   }
@@ -350,13 +419,15 @@ function driverMesh(profile=look){
       const right=unit(cross([0,0,1],along)),back=cross(along,right);
       return circle(20,t=>{
         const v=add(mul(right,sin(t)),mul(back,-cos(t)*(1.03+.13*bell((y-1.2)/.064))));
-        const a=radius*(m?1.02:1.05);
+        const a=radius*(m?1.02:1.05)+(o===3?.012:0);
         return [s*(x+a*v[0]),y+a*v[1],z+a*v[2]];
       });
     });
     drape(g,armRings,(_,t,i)=>{
       const y=(arm[i-1][0]+arm[i][0])/2-lift*clamp((i-12)/7);
       if(tee&&y>1.24)return [y<1.257?accent:cloth];
+      if(o===11&&i>=17)return [accent,1];
+      if(o===3&&i>=16)return [ink];
       if(i===18)return [accent,3];
       if(!sleeves)return flesh;
       if(y<.908)return [ink];
@@ -412,16 +483,35 @@ function driverMesh(profile=look){
         return [s*(u+(foot-.13)*f+Math.min(a+extra,u+(foot-.13)*f)*sin(angle)),y,b+forward*f-(d+extra)*cos(angle)];
       });
     });
-    drape(g,[opening,...rings],(y,t)=>{
+    // Cull the fully enclosed parts of the thighs. Keep a small overlap
+    // below the skirt to cover the leg when the hem lifts in the wind.
+    const enclosed=({7:.75,10:.58,13:.14,14:.70,15:.55})[o];
+    const visibleLeg=dress?rings.filter(row=>row[0][1]<=enclosed):[opening,...rings];
+    drape(g,visibleLeg,(y,t)=>{
       const side=sin(t-.2*PI);
       if(isPants)return [o===0&&side>.87?ink:o===0&&abs(y-.506)<.02?accent:pants];
-      if(shorts&&y>.712)return [y<.747?accent:cloth];
+      if(shorts&&y>.712)return [y<.747||side>.93?accent:cloth];
+      if(o===7&&y>.645&&y<.693)return [y>.677?accent:ink];
       if([7,11,14].includes(o)&&y<(o===14?.494:.693))
         return [y>.677||y>.635&&y<.648?accent:ink];
       return flesh;
-    },{before:above,normals:s===1?hipNormals.map(v=>mul(v,-1)):hipNormals.slice().reverse()});
+    },dress?{}:{before:above,normals:s===1?hipNormals.map(v=>mul(v,-1)):hipNormals.slice().reverse()});
     const shoe=o===13?cloth:ink,startShoe=g.data.length;
-    loft(g,[[.004,s*foot,forward-.048,.058,.119],[.024,s*foot,forward-.048,.061,.124],
+    const dressShoe=[9,10,11,13,15].includes(o);
+    if(dressShoe){
+      const leather=o===9||o===15?accent:shoe;
+      loft(g,[[.005,s*foot,forward-.063,.051,.105],[.022,s*foot,forward-.065,.058,.109],
+        [.044,s*foot,forward-.059,.056,.108],[.068,s*foot,forward-.025,.05,.071],
+        [.093,s*foot,forward,.045,.047],[.118,s*foot,forward,.044,.043],
+        [.123,s*foot,forward,.03,.031]],(y,t)=>{
+        if(y<.022)return [leather];
+        if(y>.093)return [accent];
+        if((o===9||o===15)&&y>.044)return flesh;
+        return [leather,1];
+      });
+      g.box(s*foot,.025,forward+.018,.067,.044,.048,leather);
+      g.oval(s*foot,.103,forward-.045,.009,.01,.006,'#e6ca78',3,8);
+    }else loft(g,[[.004,s*foot,forward-.048,.058,.119],[.024,s*foot,forward-.048,.061,.124],
       [.051,s*foot,forward-.049,.059,.119],[.078,s*foot,forward-.024,.054,.094],
       [.115,s*foot,forward,.048,.054],[.136,s*foot,forward,.047,.051],
       [.137,s*foot,forward,.029,.031]],(y,t)=>[y<.024||y>.115||cos(t)>.95?accent:shoe]);
@@ -433,15 +523,51 @@ function driverMesh(profile=look){
     }
   }
   if(dress){
-    const h=({7:.705,10:.554,13:.059,14:.663,15:.511})[o];
-    const w=o===13?.417:o===10?.22:.258;
-    const skirt=[[1.04,.14+.026*m,.111],[1.007,.154+.021*m,.123],[.98,.171+.01*m,.14],
-      [.917,.213+.004*m,.17],[.852,.222+.005*m,.172],[h+.026,w,w*.83],[h,w+.002,w*.84]];
+    const h=({7:.716,10:.52,13:.057,14:.652,15:.473})[o];
+    const w=({7:.269,10:.215,13:.439,14:.272,15:.323})[o];
+    const fit=o===10,bridal=o===13,summer=o===15;
+    const pleats=fit?0:bridal?12:summer?10:18;
+    const fall=fit?0:13;
+    const skirt=[[1.039,.14+.026*m,.112],[1.008,.157+.021*m,.122],[.984,.172+.012*m,.137],
+      [.943,.202+.005*m,.158],[.9,.215+.003*m,.173],[.849,.219+.005*m,.171]];
+    for(let i=1;i<=12;i++){
+      const t=i/12;
+      skirt.push([.849+(h-.849)*t,.219+.005*m+(w-.219-.005*m)*t,
+        .171+((fit?.18:w*.82)-.171)*t]);
+    }
     const rings=skirt.map(([y,a,d])=>circle(72,t=>{
-      const pleat=o===10?0:.043*cos(18*t)*clamp((.976-y)*4);
-      return [sin(t)*a*(1+pleat),y,.006-cos(t)*d*(1+pleat)];
+      const f=clamp((.96-y)/(.96-h));
+      const pleat=fit?0:.047*cos(pleats*t)*Math.sqrt(f);
+      const sweep=bridal?.135*f*Math.max(0,-cos(t)):0;
+      const wave=summer?.025*sin(5*t)*f*f:0;
+      return [sin(t)*a*(1+pleat),y+wave,.006-cos(t)*d*(1+pleat)+sweep];
     }));
-    drape(g,rings,y=>[y<h+.026||y>1.007?accent:cloth,o===10?0:13]);
+    const lining=rings.at(-1).map(([x,y,z])=>[x*.8,y+.027,z*.78]);
+    g.strip([rings.at(-1),lining],shade(cloth,.45),fall,true);
+    drape(g,rings,(y,t,i)=>{
+      if(i<=2||i===17||o===14&&i===15)return [accent,fall];
+      if(o===7&&i===16)return [ink,fall];
+      if(summer&&i===14)return [blend(cloth,accent,.63),fall];
+      if(fit&&abs(sin(t))>.97)return [accent,fall];
+      return [shade(cloth,1-.065*cos(pleats*t)),fall];
+    });
+    if(bridal||summer){
+      // Embroidered flowers are anchored to moving pleats.
+      for(let i=0;i<72;i+=6){
+        const [x,y,z]=rings[bridal?15:12][i];
+        const a=i*PI/36;
+        for(let j=0;j<5;j++){
+          const t=j*PI*.4;
+          g.oval(x*1.009+.014*cos(t)*cos(a),y+.014*sin(t),z*1.009+.014*cos(t)*sin(a),
+            .011,.011,.011,accent,13,6);
+        }
+        g.oval(x*1.021,y,z*1.021,.008,.008,.008,'#ffbb5e',13,6);
+      }
+    }
+    if(o===7||bridal){
+      for(const s of sides)g.tube([0,1.016,-.129],[s*.054,1.018,-.124],.009,.028,accent);
+      g.oval(0,1.016,-.136,.014,.017,.01,cloth);
+    }
   }
   // Balance the upper body over the supporting leg. Offset the shoulders
   // against the hips and turn the face back slightly towards the lens.
@@ -489,6 +615,7 @@ function paintAvatar(canvas,full=false,t=0,viewpoint=null,profile=look,mesh=driv
   preview.begin([0,y+.044,-dist],[0,y,0],30,[t,0,0,0],[-.69,.71,-.93],zero,0,[wind,scale,1]);
   preview.draw(skyMesh);
   preview.draw(mesh,zero,basis(yaw));
+  preview.finish?.();
   canvas.getContext('2d').drawImage(a,0,0,canvas.width,canvas.height);
 }
 
@@ -505,6 +632,6 @@ function driverPortrait(canvas,i){
     if(mesh!==driverBody)preview.release(mesh);
     portraits[i]={key,image};
   }
-  canvas.getContext('2d').drawImage(portraits[i].image,0,0);
+  canvas.getContext('2d').drawImage(portraits[i].image,0,0,canvas.width,canvas.height);
   canvas.dataset.preview=key;
 }
