@@ -97,6 +97,7 @@ function modes(){
 function studio(){
   const names=['Onyx','Cocoa','Copper','Gold','Ivory','Cherry','Rose','Violet','Cobalt','Aqua','Jade','Silver'];
   const tonesList=['Porcelain','Peach','Amber','Bronze','Umber','Espresso'];
+  const lipNames=['Natural','Rosewood','Coral','Scarlet','Berry','Plum'];
   const tabs=(id,labels)=>'<div class="switch" id="'+id+'">'+labels.map((v,i)=>
     '<button aria-pressed="'+(i===0)+'">'+v+'</button>').join('')+'</div>';
   const leads=drivers.map((name,i)=>'<button class="lead" aria-pressed="'+(look.body===i)+'">'+
@@ -115,15 +116,21 @@ function studio(){
     tabs('shots',['Full body','Torso','Face'])+'</div>'+
     '<div class="custom"><div class="leads">'+leads+'</div>'+
     tabs('edits',['Wardrobe','Appearance'])+
-    '<div id="wardrobe">'+picker('outfit',styles)+swatches('fabric','Fabric')+swatches('trim','Accent')+'</div>'+
-    '<div id="features" hidden>'+picker('hair',cuts)+swatches('dye','Hair colour')+swatches('skin','Skin tone',tones,tonesList)+'</div>'+
+    '<div id="wardrobe">'+picker('outfit',driverOptions(look.body,'outfit'))+swatches('fabric','Fabric')+swatches('trim','Accent')+'</div>'+
+    '<div id="features" hidden>'+picker('hair',driverOptions(look.body,'hair'))+swatches('dye','Hair colour')+swatches('skin','Skin tone',tones,tonesList)+
+    '<div id="makeup">'+swatches('lip','Lipstick',lipColours,lipNames)+'</div></div>'+
     btn('ready','Select driver',true)+'</div></div>',true);
   const canvas=$('#avatar');
   const mark=(selector,i)=>all(selector).forEach((el,j)=>el.setAttribute('aria-pressed',String(i===j)));
   function refresh(){
     mark('.lead',look.body);
+    $('#makeup').hidden=look.body!==0;
     $('#ready').textContent='Select '+drivers[look.body].split(' ')[0];
-    $('#outfit').value=look.outfit;$('#hair').value=look.hair;
+    for(const key of ['outfit','hair']){
+      const list=driverOptions(look.body,key),select=$('#'+key);
+      if(select.options.length!==list.length)select.innerHTML=options(list,look[key]);
+      select.value=look[key];
+    }
     all('[data-field]').forEach(el=>{
       const key=el.dataset.field;
       el.setAttribute('aria-pressed',String(look[key]===Number(el.dataset.value)));
@@ -150,7 +157,11 @@ function studio(){
     select.nextElementSibling.onclick=()=>step(1);
   }
   all('[data-field]').forEach(el=>el.onclick=()=>{
-    look[el.dataset.field]=Number(el.dataset.value);rememberFabric();refresh();
+    const field=el.dataset.field;
+    look[field]=Number(el.dataset.value);
+    if(field==='lip'){fitting.shot=2;mark('#shots button',2)}
+    if(field==='fabric'||field==='trim')rememberFabric();
+    refresh();
   });
   let pointer;
   canvas.onpointerdown=e=>{
