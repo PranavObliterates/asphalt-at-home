@@ -4,7 +4,7 @@ A WebGL 2 highway racing game for modern mobile and desktop browsers. Choose fro
 
 ## Play
 
-Download the ZIP, extract it and open **index.html** with the assets and src folders beside it. Alternatively run `python3 -m http.server 8000` in this directory and open http://localhost:8000. No external downloads or build tools are needed to play. Use a hardware-accelerated browser with WebGL 2 support.
+Download the ZIP, extract it and open **index.html** with the assets and src folders beside it. Alternatively run `python3 -m http.server 8000` in this directory and open http://localhost:8000. No external downloads or build tools are needed to play. For the best frame rate use a hardware-accelerated browser with WebGL 2. If WebGL 2 is unavailable the game uses a lower-resolution software renderer with reduced draw distance, simplified reflections and less detail on distant traffic. It can be substantially slower.
 
 Drag across the scene to orbit the car. Use **Garage** to compare models, **the flag** to change mode or starting location and **the portrait** to customize an adult driver. The speaker opens the music and effects mixer. The game stores records and preferences locally when your browser allows it.
 
@@ -20,7 +20,7 @@ Endless and Cruise progress to a new environment every 2.2 km. Close passes repl
 
 Select the portrait on the home screen to choose Nia Vega or Roman Vale. Each adult driver has a different face, build and standing pose. Drag the 3D preview to turn, or use the arrows on its edges. Switch between **Full body**, **Torso** and **Face** for a closer view.
 
-**Wardrobe** offers 16 unlocked outfits with fabric and accent colours. **Appearance** offers nine haircuts, twelve hair colours and six skin tones. Each driver's settings are saved separately in this browser. A previous single-driver save transfers to the corresponding driver. Changes apply to the selection screen, garage portrait and drive results. The driving cameras remain focused on the car and the road.
+**Wardrobe** offers 16 unlocked outfits with fabric and accent colours. **Appearance** offers nine haircuts, twelve hair colours and six skin tones. Each driver has separate settings and remembers a fabric and trim combination for every outfit in this browser. A previous single-driver save transfers to the corresponding driver. Changes apply to the selection screen, garage portrait and drive results. The driving cameras remain focused on the car and the road.
 
 The characters use stylized procedural meshes. Hair and loose skirts sway in the shader, with small idle movements for breathing, blinking and turning the head.
 
@@ -41,7 +41,7 @@ Open the game in your mobile browser. Portrait and landscape layouts support sim
 
 ## Project layout
 
-- `src/engine.js` implements the WebGL pipeline, mesh builder and shaders.
+- `src/engine.js` implements the WebGL pipeline, mesh builder and shaders. `src/software.js` provides the CPU fallback.
 - `src/cars.js`, `src/driver.js` and `src/road.js` generate the models, driver outfits and streamed road segments.
 - `src/simulation.js` advances the race at 120 fixed simulation steps per second.
 - `src/game.js`, `src/ui.js` and `src/style.css` handle input, menus, saves and device layout.

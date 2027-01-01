@@ -264,10 +264,7 @@ class Renderer{
   constructor(canvas){
     this.canvas=canvas;
     const gl=this.gl=canvas.getContext('webgl2',{alpha:false,antialias:true});
-    if(!gl){
-      document.body.innerHTML='<p style="padding:6vw">Sunset Rush requires WebGL 2. Open the game in a recent browser with hardware acceleration enabled.</p>';
-      throw new Error('WebGL 2 unavailable');
-    }
+    if(!gl)return new SoftwareRenderer(canvas);
     const prog=this.prog=gl.createProgram();
     for(const [type,source] of [[gl.VERTEX_SHADER,vertexSource],[gl.FRAGMENT_SHADER,fragmentSource]]){
       const sh=gl.createShader(type);gl.shaderSource(sh,source);gl.compileShader(sh);

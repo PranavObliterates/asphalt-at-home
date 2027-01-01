@@ -169,7 +169,7 @@ function road(run,t,renderer=worldRenderer){
   renderer.draw(skyMesh);renderer.draw(sea);
   const first=floor(z/blockLength);
   const keep=new Set();
-  for(let i=first-1;i<=first+(run?5:3);i++){
+  for(let i=first-1;i<=first+(renderer.software?(run?2:1):run?5:3);i++){
     const location=run&&run.mode!==1?(course+floor(Math.max(0,i*blockLength+48)/chunk))%routes.length:idx;
     const key=location+':'+i;
     if(!terrain.has(key))terrain.set(key,buildSegment(i,location));
@@ -180,7 +180,7 @@ function road(run,t,renderer=worldRenderer){
   }
   if(run?.mode===1&&finish-z<500)renderer.draw(finishLine,at(finish-z,0,0),basis(atan(heading(finish))));
   for(const opponent of traffic){
-    if(opponent.z-z< -4||opponent.z-z>390)continue;
+    if(opponent.z-z< -4||opponent.z-z>(renderer.software?185:390))continue;
     const p=at(opponent.z-z,opponent.x,.01),rot=basis(atan(heading(opponent.z)),atan(slopeAt(opponent.z)));
     renderer.draw(shadow,p,rot);vehicle(renderer,opponent.id,p,rot,opponent.z);
   }

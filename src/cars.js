@@ -192,6 +192,20 @@ function orient(mat,[x,y,z]){
 }
 function vehicle(renderer,id,pos,rot,travel,turn=0,boost=0){
   const car=cars[id];
+  // Distant cars occupy just a few pixels on the software renderer.
+  if(renderer.software&&travel&&pos[2]>13){
+    if(!car.distant){
+      const g=new Mesh();
+      g.box(0,.45,0,2,.59,4.55,car.p[2],1);
+      g.box(0,.88,-.18,1.6,.42,2.16,glass,2);
+      for(const s of [-1,1]){
+        g.box(s*.67,.58,-2.31,.47,.09,.08,'#ff1936',4);
+        for(const z of [-1,1])g.box(s*.94,.315,z*axle,.245,.63,.68,rubber);
+      }
+      car.distant=g.bake();
+    }
+    renderer.draw(car.distant,pos,rot);return;
+  }
   if(!car.mesh)car.mesh=buildBody(car);
   if(!wheelMesh)wheelMesh=buildWheel();
   renderer.draw(car.mesh,pos,rot);

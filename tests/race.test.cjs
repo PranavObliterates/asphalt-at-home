@@ -18,7 +18,7 @@ function drive(r,seconds,control={gas:true},effect=noop){
 }
 
 test('launch paths, shaders and three audio assets',()=>{
-  assert.equal(scripts.length,8);
+  assert.equal(scripts.length,9);
   assert.ok(read('src/engine.js').includes("getContext('webgl2'"));
   assert.ok(read('src/style.css').includes('.touch #touch'));
   for(const name of ['skyline','neon','motor'])
@@ -162,4 +162,46 @@ test('studio renders current body and all three views at mobile aspect ratios',(
     assert.ok(Math.abs(context.surface.width/context.surface.height-width/height)<.005);
   }
   assert.equal(begins,9);assert.equal(draws,18);
+});
+
+test('each driver keeps colours for each outfit after switching and reloading',()=>{
+  const boot=()=>{
+    const context=vm.createContext();
+    vm.runInContext(read('src/engine.js')+'\n'+read('src/driver.js'),context);
+    return code=>vm.runInContext(code,context);
+  };
+  const before=boot();
+  const saved=before(`
+    chooseOutfit(13);look.fabric=2;look.trim=8;rememberFabric();
+    chooseOutfit(15);look.fabric=3;look.trim=9;rememberFabric();
+    look=looks[1];chooseOutfit(13);look.fabric=6;rememberFabric();
+    JSON.stringify({looks,look,closets})
+  `);
+  const after=boot();
+  after('restoreDrivers('+saved+')');
+  assert.ok(after('look===looks[1]&&look.fabric===6'));
+  assert.ok(after('look=looks[0];chooseOutfit(13);look.fabric===2&&look.trim===8'));
+  assert.ok(after('chooseOutfit(15);look.fabric===3&&look.trim===9'));
+});
+
+test('software fallback draws 3D meshes and clips triangles crossing the camera plane',()=>{
+  const {Renderer,Mesh}=run('({Renderer,Mesh})');
+  const width=170,height=244;
+  let result;
+  const ctx={
+    createImageData:()=>({data:new Uint8ClampedArray(width*height*4)}),
+    putImageData(frame){result=frame.data}
+  };
+  const renderer=new Renderer({width,height,getContext:type=>type==='2d'?ctx:null});
+  assert.ok(renderer.software);
+  const start=()=>renderer.begin([0,1,-3],[0,1,0],38,[1,0,0,0],[.5,1,-1],[0,0,0],0,[0,1,1]);
+  start();renderer.draw(run('driverMesh({...looks[0],outfit:13})'));renderer.finish();
+  assert.ok(result.filter((v,i)=>i%4===3&&v===255).length>1400);
+  assert.ok(renderer.depth.every(isFinite));
+  start();
+  const triangle=new Mesh();
+  triangle.tri([-.5,1,-1],[.5,1,-1],[0,1.3,-3.1],'#ff0033');
+  renderer.draw(triangle);renderer.finish();
+  assert.ok(result.some(v=>v>0));
+  assert.ok(renderer.depth.every(n=>n>=0&&n<15));
 });

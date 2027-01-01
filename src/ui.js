@@ -26,6 +26,7 @@ function profile(canvas,car,t){
   const angle=t*.41;
   preview.begin([6.02*sin(angle),1.63,-6.02*cos(angle)],[0,.6,0],21,[t,0,0,0],[-.5,1,-.6],zero);
   vehicle(preview,cars.indexOf(car),zero,identity,t*.54);
+  preview.finish?.();
   canvas.getContext('2d').drawImage(a,0,0,canvas.width,canvas.height);
 }
 function toggleAuto(){
